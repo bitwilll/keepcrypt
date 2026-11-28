@@ -21415,6 +21415,27 @@ proven unable to reduce output entropy. Depends on M4.
 - [ ] On hardware (the owner's reports): a ceremony with the TRNG plugged, unplugged mid-read (halts and wipes),
       and each extra on and off.
 
+### The owner's answers (2026-11-29)
+- "yes you have Approval to use NIST's entropy assessment tool" (lab only, never shipped).
+- "yes camera and mic does stay in M8": Stage E stays.
+- Hardware: the owner has the Pi; for the microphone and the motion sensor: "do suggest which are compatible in
+  handoff DIY build Document and will get it so accordingly currently build code for those hardware of your
+  reccomendation". Taken as the plan's approval for the stages that follow from it (A, the document, D's code for
+  the recommended parts). M7's merge was not mentioned and is not done.
+- Recommended, in docs/diy-hardware.md (new): GY-521 (MPU-6050, I2C 0x68); MAX4466 microphone amplifier through an
+  ADS1115 (I2C 0x48); Camera Module v1.3 (OV5647) with the Zero's cable; Infinite Noise TRNG and a hub; a stacking
+  header. FOUND: the docs' I2S microphone cannot work with the display HAT: the Zero's header has I2S only on BCM
+  18-21 and the HAT uses 19 (joystick down), 20 (KEY2) and 21 (KEY1) (docs/pi-firmware.md's own pin map). So the
+  microphone is analog on the I2C bus the motion sensor uses; docs/pi-firmware.md's parts row and sensors line now
+  say so. A docs change made on the owner's delegation; for the owner to confirm.
+- [x] A1-A3 (core/tests/extras_quota.rs, 6 tests, `cargo test -p keepcrypt-core --features test-sources --test
+      extras_quota`: "6 passed; 0 failed"): no extra of any kind or size (to 1 MiB, 16,384 records) credits the
+      Pi and `commit` is QuotaUnmet; a healthy hwrng stream sent as extras credits nothing; extras do not complete
+      a window the hwrng left one chunk short; extras add nothing to an earned or a policy credit; 28 extras
+      transcripts give 28 commitments, none the no-extras one; empty data writes no record (the existing
+      "empty-record-skipped" vector's rule); dice-only ignores extras. The compile-fail part of A3 was already
+      held: SourceId is pub(crate) and ExtraSource has no credited variant. A4 (verifier case) is open.
+
 ### Needed from the owner before each stage (Stage A needs nothing)
 1. Approval of this plan and of M7's gate (merge of PR bitwilll/keepcrypt#12).
 2. Hardware for B to D: an Infinite Noise TRNG and a USB hub, the Pi camera, an I2S microphone, an I2C IMU; which

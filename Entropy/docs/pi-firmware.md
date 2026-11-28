@@ -26,7 +26,7 @@ Phase 1 uses the same proven parts as SeedSigner, so builders can buy them anywh
 | 5 V micro-USB power bank | Power | Keeps the device off any computer's USB port |
 | 5 casino-grade six-sided dice | User entropy leg | Precision-edged dice roll more evenly than rounded toy dice |
 | Phase 2: [Infinite Noise TRNG](https://tindie.com/products/WaywardGeek/infinite-noise) and a small USB hub | External open-hardware noise source | Hub needed because the TRNG and the USB stick share the one port |
-| Phase 2: Pi camera (OV5647), I2S MEMS mic, I2C IMU | Uncredited extras | Camera lens covered; all three default off |
+| Phase 2: Pi camera (OV5647), analog microphone on an I2C converter (MAX4466 and ADS1115), I2C motion sensor (MPU-6050) | Uncredited extras | Camera lens covered; all three default off; parts and wiring in [diy-hardware.md](diy-hardware.md). An I2S microphone cannot be used: its pins (BCM 19, 20, 21) are the HAT's joystick-down, KEY2 and KEY1 |
 | KeepCrypt Hinge or Screw (12 titanium inserts) with its jig, punch and Allen key, plus the SeedBook | Braille backup | One device per 12-word phrase; a 24-word seed needs two |
 
 **Pin map used by the firmware** (from the Waveshare spec):
@@ -142,7 +142,7 @@ Snake (Tetris later) stays in the product as an optional waiting screen and a so
 - **Input timing:** for every button press before the commitment in Mixed mode, game or not, the ceremony loop passes its nanosecond timestamp to `Session::add_extra`. The core mixes these bytes in and credits them zero.
 - **Game randomness:** food positions, and later Tetris's falling pieces, come from core's `game_random`, which makes its own `getrandom` call and never touches the pool; the games never call `getrandom` themselves. Nothing derived from the pool is drawn by a game or the extras, including the braille-style block characters.
 - **Game scope:** games run only during step 4; they close automatically before the commitment screen.
-- **Phase-2 sensors:** camera (lens covered, raw frames), I2S microphone and IMU feed `Session::add_extra` the same way when enabled in settings; all default off and are credited zero.
+- **Phase-2 sensors:** camera (lens covered, raw frames), the microphone (through its I2C converter) and the motion sensor feed `Session::add_extra` the same way when enabled in settings; all default off and are credited zero.
 - **Phase-2 TRNG:** an Infinite Noise TRNG read in raw mode is health-tested like `/dev/hwrng` and may count toward the device quota only after its credit is backed by `ea_non_iid` data (milestone M8).
 
 ## Encrypted backup to a USB stick
