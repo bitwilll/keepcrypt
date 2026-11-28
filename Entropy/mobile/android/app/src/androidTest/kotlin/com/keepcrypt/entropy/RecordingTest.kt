@@ -165,7 +165,20 @@ class RecordingTest {
                 after = systemUiLabels()
             }
             if (after == before) {
-                throw AssertionError("a swipe across Quick Settings' tile pager (" + pager.toShortString() + ") did not turn it in 3 s; SystemUI shows: " + after)
+                // M7-18: runs 46067531702 and 46088135689 (API 36) failed here and kc36 never has (11 runs, 5 on
+                // one core). Before failing, the labels are read for 10 s more and the windows on screen named,
+                // so the next one says whether the page turned late (a slow hierarchy) or never (a lost swipe).
+                val late = SystemClock.uptimeMillis() + 10_000
+                while (after == before && SystemClock.uptimeMillis() < late) {
+                    SystemClock.sleep(500)
+                    after = systemUiLabels()
+                }
+                throw AssertionError(
+                    "a swipe across Quick Settings' tile pager (" + pager.toShortString() + ") did not turn it in 3 s (" +
+                        (if (after == before) "nor in 10 s more" else "its labels changed within 10 s more") +
+                        "); windows on screen, top first: " + Capture.windowsOnScreen().joinToString("; ") +
+                        "; SystemUI showed: " + before,
+                )
             }
             probe("recorder: Quick Settings' tile pager turned a page")
         }

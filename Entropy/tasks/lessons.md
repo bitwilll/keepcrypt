@@ -189,3 +189,14 @@ scripts that read the changed one (grep for its name and its markers) and run th
   own attempt, by design), and I chose the rerun's scope without reading the jobs' hand-offs.
 - Rule: before a partial rerun, read how the rerun jobs get their inputs from the jobs that will not rerun. An
   Android run is rerun whole (`gh run rerun RUN`, no `--failed`).
+
+## 2026-11-28: a local proof script of mine stalled twice, for hours
+
+- **Mistake:** the M7-18 proof script ended a step with a bare `wait`, which also waited for the emulator it had
+  started in the background, so it never returned; the restart then dropped the APK install with the line it
+  removed. The owner saw hours pass with nothing done.
+- **Root cause:** `wait` without a pid waits for every child of the shell; and I restarted an edited script
+  without reading what the removed lines also did. No step had a time limit, so a stall looked like work.
+- **Rule:** in a script that starts a long-lived background process, wait for or kill a helper by its pid, never
+  bare `wait`. A local proof prints a line per step, and I read its output when the expected time has passed
+  instead of waiting on the end marker alone.

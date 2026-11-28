@@ -407,6 +407,9 @@ jobs:
     # a freshly made iOS 26.5 simulator; macos-15's whole job took 1245 s. M5-30 re-measures from two green runs.
     # macos-26's journeys-1 at 35 (M7-15, the owner's word, 2026-11-28): run 45891831276 at a9066203 cancelled it at
     # 31 on a slow runner, and its re-run took 1795 s, 65 s inside the 31.
+    # macos-26's journeys-2 at 35 (M7-19, M5-30's rule): green in 1619 s, 1669 s and 1632 s at a9066203, 57ac7385
+    # and 6995f477, so 1669 s x 1.25 is 2087 s, 35 minutes; run 46088135693 at dc47c5bb cancelled it at 29 with
+    # MatchFoundJourneyUITests passed in 887 s and WordsUITests 160 s in, each look at the screen taking 1 to 2 s.
     timeout-minutes: ${{ matrix.timeout }}
     strategy:
       fail-fast: false
@@ -425,7 +428,7 @@ jobs:
             device: iPhone 17
             group: journeys-2
             classes: MatchFoundJourneyUITests WordsUITests
-            timeout: 29
+            timeout: 35
           - os: macos-26
             xcode: '26.6'
             ios: '26.5'

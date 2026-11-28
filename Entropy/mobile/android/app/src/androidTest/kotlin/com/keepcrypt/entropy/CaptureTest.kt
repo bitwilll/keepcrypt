@@ -708,6 +708,7 @@ class CaptureTest {
     private fun checkScreen(screen: Screen, activity: MainActivity, name: String, lines: MutableSet<String>) {
         proveDrawn(activity, screen)
         assertFalse("a permission prompt over " + name, device.hasObject(PERMISSION_PROMPT))
+        Capture.awaitNothingOverApp(pkg, name)
         val region = region(activity)
         val display = display(activity)
         report("kc_region", "${region.left},${region.top},${region.right},${region.bottom}")

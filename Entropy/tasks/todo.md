@@ -21050,8 +21050,47 @@ halves: the work that makes a release auditable and reproducible (Stages A-H, ou
   Central (SHA-1 matched, PGP NOT CHECKED ...), 14 accepted by name ..., 0 failed"). On copies of B: one byte
   appended to annotations-4.1.1.4.jar fails ("the file's SHA-256 is 0750..., the metadata's ba73...", exit 1); its
   .sha1 replaced fails ("the published .sha1 0000... is not the file's a167...", exit 1). Workflow gate clean (6
-  workflows). Proof owed: CI: a first run that saves the entry, a second whose review asks Central for nothing,
-  both with gpg's signatures checked.
+  workflows). CI at dc47c5bb (Android run 46088135689, build job): "Cache not found" for
+  android-deps-central-3bb55d54..., the review fetched 1810, 356 and 352 files in 3 rounds (20 s, no 429) and
+  printed "924 artifacts: 359 Google's Maven (SHA-256 matched), 551 Maven Central (SHA-1 and PGP matched; 18 by a
+  key since expired), 14 accepted by name ..., 0 failed"; the job's end saved the entry. Proof owed: a second run
+  whose review asks Central for nothing.
+- M7-18 (2026-11-28, the owner's choice: "Fix both"): run 46088135689 at dc47c5bb failed two emulator legs, neither
+  touched by M7-16 or M7-17 (the build, build b and a = b green, seven legs green).
+  API 34 capture: CaptureTest's first_launch again had 106336 lit pixels in takeScreenshot, screencap refused (run
+  45041931642's failure). M7-12's litAccount line now explains it: "lit inside Rect(32, 64 - 687, 229); windows on
+  screen, top first: NotificationShade; StatusBar; ...MainActivity; ...ImageWallpaper", a notification's card drawn
+  by SystemUI over the app, counted as the app's pixels. On kc34 and kc36 the NotificationShade window is on screen
+  only while the shade or a card shows (home: off; shade open: on; collapsed: off). Fix:
+  Capture.awaitNothingOverApp, called in checkScreen before the captures: when any window is on screen above the
+  app's other than the status bar, the taskbar and the navigation bar, the shade is collapsed once and the windows
+  awaited 15 s, a probe line naming them, the wait and the packages that had posted; one that stays fails there,
+  named. It waits for any window, not one named window (the first version named SystemUI's, and the banned-API
+  gate's KtWindow rule rightly refused the word in Kotlin). The captures' assertions are unchanged. Which
+  package's card CI's was is not known; the probe line will say.
+  Local (kc34, API 34, animations off, R8 shipping APK and its test APK): CaptureTest whole, untouched: OK (11
+  tests); the walk with the shade opened from the shell as it starts: "first_launch: on screen over the app:
+  NotificationShade, gone after 272 ms; posted then: android (importance 2)", OK (1 test); with the shade opened
+  again and again: "a window stayed on screen over first_launch for 15 s; windows on screen, top first:
+  NotificationShade; StatusBar; com.keepcrypt.entropy/com.keepcrypt.entropy.MainActivity;
+  com.android.systemui.wallpapers.ImageWallpaper; posted: android (importance 2)" (1 failed).
+  Local (kc36, API 36, the same APKs): CaptureTest whole OK (11 tests), "first_launch: 0 lit pixels in screencap, 0
+  in takeScreenshot", so the three bars' names are right there too; RecordingTest OK twice.
+  API 36 registry: RecordingTest's "a swipe across Quick Settings' tile pager ([32,400][688,1088]) did not turn it
+  in 3 s", as in run 46067531702's first attempt (there stopping the recorder, here starting it; green at
+  6995f477). NOT reproduced on kc36 (the image's arm64 build): the shell's swipe turned the pager 9 times of 9,
+  RecordingTest passed 6 of 6, then 5 of 5 with the emulator on one core. So no fix (tasks/lessons.md, 2026-11-22:
+  a failure is reproduced on its image before a fix is pushed). Changed so the next one explains itself, the pass
+  and the failure as before: after the 3 s the labels are read for 10 s more and the failure says whether they
+  changed late (a slow hierarchy) or never (a lost swipe), with the windows on screen. Local (kc36): RecordingTest
+  OK twice with the change. Open, a gate item: the pager's failure, 2 of the last 3 Android runs.
+- M7-19 (2026-11-28): iPhone run 46088135693 at dc47c5bb cancelled macos-26's journeys-2 at its 29 minutes. Slow, not
+  stuck: MatchFoundJourneyUITests passed in 887 s (454 s estimated, 570 s measured), WordsUITests was 160 s in and
+  moving, each look at the screen taking 1 to 2 s; every other job green. The row had been green in 1619 s, 1669 s
+  and 1632 s (a9066203, 57ac7385, 6995f477) and 1010 s (88d2166a) against a budget set from 1392 s. M5-30's rule on
+  the slowest green run: 1669 s x 1.25 is 2087 s, 35 minutes; the workflow's comment says so. Other macos-26 rows
+  near their budgets in that run, unchanged: journeys-5 1825 s of 2040, journeys-4 1701 s of 2040. CI owed: the
+  row green.
 - M7-6 (2026-11-22): the arm64 leg runs on every run of the image workflow, with GitHub's six-hour job limit as its
   timeout, until its first runs measure it; if emulation takes most of that, it moves to the weekly schedule, tags and
   dispatches, with the owner's word.
