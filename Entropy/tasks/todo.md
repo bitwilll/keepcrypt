@@ -21349,6 +21349,83 @@ halves: the work that makes a release auditable and reproducible (Stages A-H, ou
 - [ ] Before the release: I0-I5 and P1 done; a Pixel and a Samsung capture check; the duplicate-seed, watch-only and
       metal read-back drills (BP:330-332) on Pi, Android and iPhone.
 
+## M8: Phase-2 entropy (external TRNG, extras, entropy lab)
+
+PLAN ONLY (2026-11-29): written for the owner's check-in; no implementation code until the owner approves it, and
+M7's PR bitwilll/keepcrypt#12 is not merged (it waits for the owner's word). Branch m8-phase2-entropy, cut from
+m7-hardening.
+
+Gate (docs/build-plan.md:303): credits backed by `ea_non_iid` data; tests prove extras can never satisfy a quota.
+Design's phase-2 gate (docs/design.md:286): credits documented with data; health tests tuned to measured H; extras
+proven unable to reduce output entropy. Depends on M4.
+
+### Stage A: extras can never satisfy a quota (core; no hardware needed)
+- [ ] A1 Property tests in core: any sequence of `add_extra` calls (every ExtraSource, any length up to 1 MiB)
+      leaves the device and dice credit counters unchanged, and `commit` still fails closed below quota.
+- [ ] A2 Extras cannot reduce the output: with fixed getrandom, hwrng and dice records, D and E differ for every
+      distinct extras transcript and never equal the no-extras value's truncation; a pool-transcript test shows
+      each extra is absorbed as `id || len (u64 BE) || data` after, never in place of, a credited record.
+- [ ] A3 `trybuild` compile-fail: no public path constructs a credited source id from an ExtraSource; dice-only
+      mode's `add_extra` does nothing (vector).
+- [ ] A4 The offline verifier and vectors gain an extras transcript case (D recomputed with Camera, Microphone,
+      Motion and InputTiming records).
+
+### Stage B: entropy-lab capture tool and bench image (tools/entropy-lab, pi/os)
+- [ ] B1 `tools/entropy-lab/`: capture raw samples before any hashing to a file (hwrng, and the TRNG's raw mode),
+      1,000,000 samples and `ea_restart`'s 1000 x 1000 restart matrix; a script that runs NIST's `ea_non_iid` and
+      `ea_restart` at a pinned commit and prints H. Lab files are not secrets and never touch a ceremony; rule 8
+      (the only file written is the age backup) is the shipped apps' and firmware's, and the tool is neither:
+      it ships in no image or APK (a gate check proves it).
+- [ ] B2 A separately named bench image (deferred from M4: todo :9526): never shipped, its own marker
+      `KC_BENCH_IMAGE_DO_NOT_SHIP`, refused by the release checks; it runs the capture, the Pi's reboot part of
+      the birthday test (Q42 (b)), exact scrypt peak and locked memory, the hwrng rate, and a forced crash of
+      stop mode.
+- [ ] B3 The lab data (or its SHA-256 and where it is kept, if too large for git) and the reports land in
+      `vectors/entropy-lab/` with the board, temperature and date of each capture.
+
+### Stage C: credits from data (core)
+- [ ] C1 `HWRNG_BITS_PER_BYTE` and the health tests' H (now 4, "until lab data", CLAUDE.md) set to half the
+      measured H or less (docs/design.md:167), the constant citing its data file; cutoffs recomputed; vectors
+      and the verifier's constants follow. CLAUDE.md's "Pi device quota" line changes with it (owner's word).
+- [ ] C2 Source id 0x0003, the external TRNG (Infinite Noise, raw mode): read, health-tested like /dev/hwrng,
+      absorbed, and credited only at its own measured constant. Without data the constant is 0 and the code path
+      cannot credit (test). Fail closed on unplug, short read or a health failure.
+
+### Stage D: Pi extras and TRNG on hardware (pi/app, pi/os)
+- [ ] D1 OS image: USB serial for the TRNG, camera (OV5647, lens covered, raw frames), I2S microphone, I2C IMU;
+      kernel options now forbidden (`MEDIA_SUPPORT`, `I2C`; todo :8923, :10429) allowed by name with the image
+      scan updated; the image stays reproducible (a = b).
+- [ ] D2 Settings: each extra default off; when on, its raw samples go to `Session::add_extra` before the
+      commitment only; never credited, never shown, never stored.
+- [ ] D3 Simulator and tests: fake sensors behind `test-sources` with the `KC_TEST_SOURCE_DO_NOT_SHIP` marker.
+
+### Stage E: phone extras (mobile)
+- [ ] E1 Android and iPhone: camera and microphone extras, default off, each behind its OS permission asked
+      only when switched on; raw frames and PCM to `add_extra`, nothing recorded, saved or shown. Android keeps
+      no INTERNET permission and FLAG_SECURE; iPhone keeps no networking and its capture protections.
+- [ ] E2 The Pi camera go-ahead QR (`verify_bucket_proof_qr`, `GoAhead::BucketProof`; todo :6784, :14111).
+
+### Verification
+- [ ] Every command in CLAUDE.md's list clean; the canaries and banned-API gate cover the new paths (camera,
+      microphone and sensor APIs allowed only in the named extras files).
+- [ ] Stage A's tests and vectors in CI; the release artifact scan refuses the bench image's and lab tool's
+      markers.
+- [ ] `ea_non_iid` and `ea_restart` reports for every credited constant, committed or hashed, reproduced by the
+      script from the data.
+- [ ] On hardware (the owner's reports): a ceremony with the TRNG plugged, unplugged mid-read (halts and wipes),
+      and each extra on and off.
+
+### Needed from the owner before each stage (Stage A needs nothing)
+1. Approval of this plan and of M7's gate (merge of PR bitwilll/keepcrypt#12).
+2. Hardware for B to D: an Infinite Noise TRNG and a USB hub, the Pi camera, an I2S microphone, an I2C IMU; which
+   of these the owner has, and on how many boards and at what temperatures captures can be made (design.md asks
+   for several).
+3. Tools (rule 11, each needs the owner's approval): NIST's SP800-90B_EntropyAssessment (C++, built in the lab
+   container, never shipped), and whatever crate reads the camera and audio on the Pi if the kernel interfaces
+   alone do not do.
+4. Where the lab data lives if it is too large for git.
+5. Whether E (phone camera and microphone extras) stays in M8 or waits: it adds two permissions to each app.
+
 ## Review
 _Added after completion, with pasted proof for every ticked item._
 
