@@ -23,8 +23,8 @@ use std::time::Duration;
 
 use keepcrypt_core::BackupFile;
 use keepcrypt_pi::hal::{
-    BuildInfo, Buttons, Clock, Display, FileKind, FileName, Hal, HalError, HwRng, Usb, Written,
-    Zeroizing,
+    BuildInfo, Buttons, Clock, Display, FileKind, FileName, Hal, HalError, HwRng, MICROPHONE_BLOCK,
+    MOTION_BLOCK, Sensors, Usb, Written, Zeroizing,
 };
 use keepcrypt_pi::input::{Event, Key};
 use keepcrypt_pi::screen::Screen;
@@ -404,6 +404,19 @@ impl Clock for PiHal {
 impl HwRng for PiHal {
     fn read_block(&mut self, block: &mut [u8; 64]) -> Result<(), HalError> {
         hwrng::fill_block(&mut self.hwrng, &self.clock, block, hwrng::DEADLINE_NS)
+    }
+}
+
+/// No sensor is wired in this build: the kernel has no I2C and the firmware opens no I2C node
+/// (docs/pi-firmware.md "Process rules"), so a sensor that is switched on halts the device. The
+/// parts' drivers are `device::sensors` (tasks/todo.md, M8 Stage D).
+impl Sensors for PiHal {
+    fn read_motion(&mut self, _block: &mut [u8; MOTION_BLOCK]) -> Result<(), HalError> {
+        Err(HalError::Motion)
+    }
+
+    fn read_microphone(&mut self, _block: &mut [u8; MICROPHONE_BLOCK]) -> Result<(), HalError> {
+        Err(HalError::Microphone)
     }
 }
 

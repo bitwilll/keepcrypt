@@ -121,7 +121,7 @@ Choose one:
 - **Verify another device's ceremony**: phones only; see section 7.
 - **About**.
 
-**On the Pi:** Home has no **Verify another device's ceremony**. About also shows the hash prefix.
+**On the Pi:** Home has no **Verify another device's ceremony**. About also shows the hash prefix, and Home adds **Settings**, whose motion sensor and microphone switches are off at every power-on. Leave them off unless you built those parts in: a sensor that is on but missing stops the device.
 
 ### How many words?
 

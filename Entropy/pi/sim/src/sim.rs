@@ -11,8 +11,8 @@ use std::path::PathBuf;
 
 use keepcrypt_core::BackupFile;
 use keepcrypt_pi::hal::{
-    BuildInfo, Buttons, Clock, Display, FileKind, FileName, Hal, HalError, HwRng, Usb, Written,
-    Zeroizing,
+    BuildInfo, Buttons, Clock, Display, FileKind, FileName, Hal, HalError, HwRng, MICROPHONE_BLOCK,
+    MOTION_BLOCK, Sensors, Usb, Written, Zeroizing,
 };
 use keepcrypt_pi::input::{Event, Key};
 use keepcrypt_pi::screen::{Kind, Screen, ScreenId};
@@ -30,6 +30,10 @@ pub enum Fault {
     Buttons,
     /// The next `read_block` is `HalError::HwRng` and serves no byte.
     HwRng,
+    /// The next `read_motion` is `HalError::Motion`.
+    Motion,
+    /// The next `read_microphone` is `HalError::Microphone`.
+    Microphone,
     /// The next write on the stick is `HalError::Write` and leaves no file.
     Write,
     /// The next write on the stick creates the file, cannot sync it, removes it again and is
@@ -198,6 +202,25 @@ impl HwRng for SimHal {
             return Err(HalError::HwRng);
         }
         self.hwrng.read(block)
+    }
+}
+
+/// The simulated sensors: fixed bytes (they are never credited), or the armed fault.
+impl Sensors for SimHal {
+    fn read_motion(&mut self, block: &mut [u8; MOTION_BLOCK]) -> Result<(), HalError> {
+        if self.armed.take(Fault::Motion) {
+            return Err(HalError::Motion);
+        }
+        block.fill(0xA5);
+        Ok(())
+    }
+
+    fn read_microphone(&mut self, block: &mut [u8; MICROPHONE_BLOCK]) -> Result<(), HalError> {
+        if self.armed.take(Fault::Microphone) {
+            return Err(HalError::Microphone);
+        }
+        block.fill(0x5A);
+        Ok(())
     }
 }
 

@@ -88,6 +88,12 @@ pub enum Choice {
     CheckBackup,
     LoadSnapshot,
     About,
+    Settings,
+    /// Settings: each names what a press does, so it shows the switch's state too.
+    MotionOn,
+    MotionOff,
+    MicrophoneOn,
+    MicrophoneOff,
     Words12,
     Words24,
     /// Step 4 before the quota: Snake.
@@ -150,6 +156,11 @@ impl Choice {
             Choice::CheckBackup => "Check a backup",
             Choice::LoadSnapshot => "Load registry snapshot",
             Choice::About => "About",
+            Choice::Settings => "Settings",
+            Choice::MotionOn => "Turn motion sensor on",
+            Choice::MotionOff => "Turn motion sensor off",
+            Choice::MicrophoneOn => "Turn microphone on",
+            Choice::MicrophoneOff => "Turn microphone off",
             Choice::Words12 => "12 words",
             Choice::Words24 => "24 words",
             Choice::Play => "Play while you wait",
@@ -193,7 +204,14 @@ pub fn choices(id: ScreenId, held: &Held) -> &'static [Choice] {
             Choice::CheckBackup,
             Choice::LoadSnapshot,
             Choice::About,
+            Choice::Settings,
         ],
+        (ScreenId::Settings, _) => match (held.sensors.motion, held.sensors.microphone) {
+            (false, false) => &[Choice::MotionOn, Choice::MicrophoneOn],
+            (false, true) => &[Choice::MotionOn, Choice::MicrophoneOff],
+            (true, false) => &[Choice::MotionOff, Choice::MicrophoneOn],
+            (true, true) => &[Choice::MotionOff, Choice::MicrophoneOff],
+        },
         (ScreenId::Length, _) => &[Choice::Words12, Choice::Words24],
         // Snake until the quota is met, then Continue, which closes it.
         (ScreenId::Hwrng, Stage::Collecting(session)) => {
@@ -584,6 +602,12 @@ pub fn model<'a>(held: &'a Held, view: &'a View) -> Result<Screen<'a>, Stop> {
                 .small(format!("Security reports: {SECURITY}"))
                 .done()
         }
+        (ScreenId::Settings, _) => page("Settings")
+            .text("Extra inputs")
+            .menu(choices(ScreenId::Settings, held), view.cursor)
+            .small("Mixed in, never counted as entropy. Off at every power-on.")
+            .small("A sensor that is on but missing stops the device.")
+            .done(),
         (ScreenId::Length, _) => page("Length")
             .text("How many words?")
             .menu(choices(ScreenId::Length, held), view.cursor)
@@ -1048,6 +1072,7 @@ mod tests {
                     mode: Mode::Mixed,
                 },
                 snapshot: None,
+                sensors: crate::app::SensorsOn::default(),
             };
             let about = View {
                 id: ScreenId::About,
@@ -1088,6 +1113,11 @@ mod tests {
             Choice::CheckBackup,
             Choice::LoadSnapshot,
             Choice::About,
+            Choice::Settings,
+            Choice::MotionOn,
+            Choice::MotionOff,
+            Choice::MicrophoneOn,
+            Choice::MicrophoneOff,
             Choice::Words12,
             Choice::Words24,
             Choice::Play,

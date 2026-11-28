@@ -182,6 +182,7 @@ pub enum ScreenId {
     Halt,
     Home,
     About,
+    Settings,
     Length,
     Wait,
     // Steps 4-6.
@@ -263,6 +264,7 @@ impl ScreenId {
             ScreenId::Halt => ("halt", Public, Waiting, KeyMap::NONE),
             ScreenId::Home => ("home", Public, Waiting, KeyMap::MENU),
             ScreenId::About => ("about", Public, Waiting, KeyMap::PAGE),
+            ScreenId::Settings => ("settings", Public, Waiting, KeyMap::MENU_BACK),
             ScreenId::Length => ("length", Public, Waiting, KeyMap::MENU_BACK),
             ScreenId::Wait => ("wait", Public, Transient, KeyMap::NONE),
             ScreenId::Hwrng => ("hwrng", Public, Waiting, KeyMap::MENU),
@@ -740,8 +742,8 @@ mod tests {
     }
 
     #[test]
-    fn all_has_62_unique_kebab_case_names_that_match_their_variants() {
-        assert_eq!(ScreenId::ALL.len(), 62);
+    fn all_has_63_unique_kebab_case_names_that_match_their_variants() {
+        assert_eq!(ScreenId::ALL.len(), 63);
         let unique: BTreeSet<&str> = ScreenId::ALL.into_iter().map(ScreenId::name).collect();
         assert_eq!(unique.len(), ScreenId::ALL.len(), "a name is used twice");
         for id in ScreenId::ALL {
@@ -872,6 +874,7 @@ mod tests {
             "halt: - - - - - - - -",
             "home: move move - - select - - -",
             "about: - - - - continue back - -",
+            "settings: move move - - select back - -",
             "length: move move - - select back - -",
             "wait: - - - - - - - -",
             "hwrng: move move - - select - - -",

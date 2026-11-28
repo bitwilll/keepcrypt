@@ -268,10 +268,11 @@ fn boot() -> Vec<Step> {
 }
 
 /// Home's entries by place (pi-firmware.md step 2): New seed, Dice-only seed, Check a backup,
-/// Load registry snapshot, About.
+/// Load registry snapshot, About, Settings.
 const CHECK_A_BACKUP: usize = 2;
 const LOAD_SNAPSHOT: usize = 3;
 const ABOUT: usize = 4;
+const SETTINGS: usize = 5;
 
 /// From Home, the entry at `place`.
 fn home(place: usize) -> Vec<Step> {
@@ -616,6 +617,67 @@ fn runtime_stop() -> Scenario {
                 Wait(QUOTA_SECONDS),
             ],
             halted(HalError::HwRng.text().to_owned()),
+        ]),
+    }
+}
+
+/// Settings' sensors (tasks/todo.md, M8 Stage D): off at every power-on; both on, a Mixed ceremony
+/// reaches the commitment in the same wait as without them; one that is on and fails halts the
+/// device with its own text.
+fn sensors() -> Scenario {
+    let lines = |motion: &'static str, microphone: &'static str| {
+        Assert(
+            "Settings' lines name what a press does",
+            Box::new(move |seen| {
+                let all = texts(seen.latest);
+                [motion, microphone]
+                    .iter()
+                    .all(|line| all.iter().any(|t| t.contains(line)))
+            }),
+        )
+    };
+    let failing = |line: usize, fault: Fault, text: &HalError| {
+        let mut steps = chain(vec![
+            vec![PowerCycle(HwRngStream::Counting)],
+            boot(),
+            home(SETTINGS),
+            vec![
+                Expect(ScreenId::Settings),
+                lines("Turn motion sensor on", "Turn microphone on"),
+            ],
+            home(line),
+            vec![key(Key::Key1), Expect(ScreenId::Home)],
+            new_seed(Mode::Mixed, SeedLength::Words12),
+            vec![
+                Expect(ScreenId::Hwrng),
+                Step::Fault(fault),
+                Wait(QUOTA_SECONDS),
+            ],
+        ]);
+        steps.extend(halted(text.text().to_owned()));
+        steps
+    };
+    Scenario {
+        name: "sensors",
+        hwrng: HwRngStream::Counting,
+        protected: ProtectedFrames::Placeholder,
+        steps: chain(vec![
+            boot(),
+            home(SETTINGS),
+            vec![
+                Expect(ScreenId::Settings),
+                lines("Turn motion sensor on", "Turn microphone on"),
+                key(Key::Press),
+                key(Key::Down),
+                key(Key::Press),
+                lines("Turn motion sensor off", "Turn microphone off"),
+                key(Key::Key1),
+                Expect(ScreenId::Home),
+            ],
+            new_seed(Mode::Mixed, SeedLength::Words12),
+            to_dice(Mode::Mixed, 50),
+            failing(0, Fault::Motion, &HalError::Motion),
+            failing(1, Fault::Microphone, &HalError::Microphone),
         ]),
     }
 }
@@ -2258,6 +2320,7 @@ fn scenarios(config: Config) -> Vec<Scenario> {
         dice_24_code(),
         wipes_clear_the_stage(),
         check_backup(config),
+        sensors(),
         check_restarts(config),
     ]
 }
@@ -2532,6 +2595,11 @@ fn check_backup_opens_by_first_fours_and_shows_its_words_on_request() {
 #[test]
 fn check_restarts_keep_the_length_and_report_the_newest_collision() {
     run(check_restarts(Config::of_this_build()));
+}
+
+#[test]
+fn sensors_are_off_at_power_on_and_a_failing_one_halts() {
+    run(sensors());
 }
 
 #[test]

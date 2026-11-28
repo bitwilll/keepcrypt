@@ -85,7 +85,7 @@ The image is a minimal Buildroot Linux whose only job is to start `keepcrypt-pi`
 A ceremony is fifteen screens in a fixed order: the typestate orders steps 1-8, core's read-back gate holds back the five exports until step 9 completes, and the firmware runs steps 10-15 in order, each optional one with a Skip. Dice-only mode skips steps 4, 5 and 14.
 
 1. **Boot and self-test.** Version, the root filesystem's hash prefix (16 hex characters, also shown in About), known-answer tests and the hwrng startup test. Any failure shows a red stop screen that no key leaves; no seed can be made until a power cycle reruns these tests. The same screen ends any later failure (see Finish and halts).
-2. **Home.** New seed, Dice-only seed, Check a backup, Load registry snapshot, About.
+2. **Home.** New seed, Dice-only seed, Check a backup, Load registry snapshot, About, Settings. Settings switches the motion sensor and the microphone (phase 2; uncredited) on and off: both are off at every power-on, nothing stores the choice, and one that is on but fails halts the device.
 3. **Length.** 12 words (default; fills one KeepCrypt Hinge or Screw) or 24.
 4. **Device entropy.** Progress bar of health-tested hwrng bytes toward 1,536 (the 1,024 discarded startup samples, then one 512-sample window); the first window credits 2,048 bits, more than the 512 required, all at once at the end, and `getrandom` is read at the commitment; "Play while you wait" opens Snake.
 5. **Commitment.** C shown as 16 groups of 4 hex characters, with a note that only verification runs need to write it down.

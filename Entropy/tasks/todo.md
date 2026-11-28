@@ -21448,6 +21448,21 @@ proven unable to reduce output entropy. Depends on M4.
   switches, the kernel's I2C options and /dev/i2c-1 in the image's allow-lists, the simulator's fake parts, and
   any run on real parts.
 
+- M7's PR bitwilll/keepcrypt#12 merged as cc06970a (2026-11-29, the owner's word: "Continue and merge"), its head
+  pinned to d63747b0; main's tree is d63747b0's. M7's gate itself (auditor, third-party rebuild) is still owed. The
+  lines above that say it is not merged were written before.
+- D2 and D3 (part, 2026-11-29): Home's Settings screen (63 screens now) switches the motion sensor and the
+  microphone, off at every power-on, stored nowhere. `hal::Sensors` gives a 112-byte motion and a 16-byte microphone
+  block; `App::read_block` reads one of each that is on with every hwrng block of step 4, in wiping buffers, into
+  `add_extra`; never outside Collecting, never in dice-only mode. A sensor that is on and fails halts with "motion
+  sensor fault" or "microphone fault" and drops the session. The simulator serves fixed bytes and arms both faults.
+  Proof (local): keepcrypt-pi 134 and 64 passed (4 new app tests: off by default, read once a block only while on,
+  the hwrng progress unchanged, halt on a fault); sim gate 21 passed (new scenario `sensors`, also in the inventory);
+  workspace tests, clippy, fmt and the banned-API gate clean.
+  On the device the switches halt for now (fail closed): PiHal opens no I2C node. WAITING ON THE OWNER: CLAUDE.md
+  rule 8 names the GPIO and SPI nodes only, so `/dev/i2c-1` (rule 8, pi-firmware.md's Process rules, paths.rs, the
+  grep gate, the kernel's I2C options and the forbidden list) is not touched without that word.
+
 ### Needed from the owner before each stage (Stage A needs nothing)
 1. Approval of this plan and of M7's gate (merge of PR bitwilll/keepcrypt#12).
 2. Hardware for B to D: an Infinite Noise TRNG and a USB hub, the Pi camera, an I2S microphone, an I2C IMU; which
