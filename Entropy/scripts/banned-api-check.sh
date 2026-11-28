@@ -94,7 +94,7 @@
 # unreadable file, a file llvm-nm cannot read, no llvm-nm, a TARGET with no rule, bad usage).
 #   Marker     any file holding KC_TEST_SOURCE_DO_NOT_SHIP or KC_TEST_REGISTRY_DO_NOT_SHIP (rule 10),
 #              or KC_SIMULATOR_DO_NOT_SHIP, which pi/sim embeds so no simulator code ships
-#              (tasks/todo.md, M3 Q31 (d))
+#              (tasks/todo.md, M3 Q31 (d)), or KC_ENTROPY_LAB_DO_NOT_SHIP, tools/entropy-lab's (M8 B1)
 #   TestKey    any file holding the 32 bytes of the test registry public key (rule 10; pinned below
 #              and checked against vectors/kcr.json by the selftest)
 #   Format     a file that is not an ELF, Mach-O or ar file (an rlib is an ar file): its symbols
@@ -6123,8 +6123,9 @@ mod tests;' 'cfg-test-on-same-line:#[cfg(test)] mod tests;'; do
 # "test_registry" (the selftest checks it against kcr.json; the positive controls in
 # scripts/canaries.sh check it against a real test-registry build).
 testkey=42e9fa0e206d4bdf410f987ac7ded54fb02fb49ef277cc425d5fdfdb72c3b94b
-# core's two test markers, and the simulator's (pi/sim/src/lib.rs; tasks/todo.md, M3 Q31 (d)).
-markers='KC_TEST_SOURCE_DO_NOT_SHIP KC_TEST_REGISTRY_DO_NOT_SHIP KC_SIMULATOR_DO_NOT_SHIP'
+# core's two test markers, the simulator's (pi/sim/src/lib.rs; tasks/todo.md, M3 Q31 (d)) and the
+# entropy lab tool's (tools/entropy-lab; M8 B1).
+markers='KC_TEST_SOURCE_DO_NOT_SHIP KC_TEST_REGISTRY_DO_NOT_SHIP KC_SIMULATOR_DO_NOT_SHIP KC_ENTROPY_LAB_DO_NOT_SHIP'
 # The RNG crates of deny.toml's rule-1 block, in its order (the selftest checks the two lists
 # agree): any symbol of one of them in an artifact is a hit.
 rng_crate_names='rand rand_core rand_chacha rand_xoshiro rand_xorshift rand_pcg rand_hc rand_isaac
@@ -8649,7 +8650,7 @@ Symbol: $o.o: rand-family symbol $crate::rngs::next_u32" "$t" "$o.o"
   # Any file, whatever its format: each marker as text, and the key's 32 bytes inside other bytes.
   t=aarch64-linux-android
   for m in source:KC_TEST_SOURCE_DO_NOT_SHIP registry:KC_TEST_REGISTRY_DO_NOT_SHIP \
-    simulator:KC_SIMULATOR_DO_NOT_SHIP; do
+    simulator:KC_SIMULATOR_DO_NOT_SHIP lab:KC_ENTROPY_LAB_DO_NOT_SHIP; do
     mf=$fixture/marker-${m%%:*}.txt
     aexpect "artifact-marker-${m%%:*}-text" 1 "Marker: $mf: ${m#*:}
 Format: $mf: not an ELF, Mach-O or ar file, so its symbols cannot be checked" "$t" "$mf"

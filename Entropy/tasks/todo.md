@@ -21480,6 +21480,15 @@ proven unable to reduce output entropy. Depends on M4.
   Proof (local): keepcrypt-pi 134 and 69 passed (5 new); the Pi target's clippy, all targets, clean here for the first
   time (a stub C compiler, for checking alone: `cargo clippy` never links); banned-API gate clean (546 files);
   --os-config clean; kconfig.sh --selftest 6 passed. Not yet: any run on real parts.
+- B1 (part, 2026-11-29): tools/entropy-lab/entropy_lab.py (one file, Python 3.9 standard library): `capture` (1,000,000
+  raw bytes), `restart-row` (the first 1,000 of a boot; a second row of one boot is refused by its boot id),
+  `restart-join` (exactly 1,000 whole rows of 1,000 different boots) and `assess` (NIST's two tools, refused unless
+  both exit 0 and print one H each). It runs on stock Raspberry Pi OS, so the owner's Pi can capture before the bench
+  image exists (tools/entropy-lab/README.md). Marker `KC_ENTROPY_LAB_DO_NOT_SHIP`, refused by the artifact, image and
+  APK scans, which share one marker list (one artifact fixture). Proof (local): --selftest "22 passed, 0 failed" on Python 3.9.6 and
+  the Mac's newer one; banned-API gate clean. In CI's gates job. NOT RUN: NIST's real tool (needs the lab container:
+  this Mac has no Docker daemon running and lacks its libraries) and any real capture; the two output patterns are
+  read from NIST's source on master, to be checked against v1.1.8's own output.
 - Android 46192943736 at 544f54ff: API 36's RecordingTest again (stopping the recorder; "labels changed within 10 s
   more"). The diagnostic was mine and wrong: it compared every label of SystemUI's, the clock's too (10:18 PM, the
   test ending at 22:19:02), so neither "late" nor "lost" is shown, and the turn check itself could pass on a minute's

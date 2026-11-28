@@ -369,6 +369,7 @@ jobs:
       - run: sh scripts/ios-rust.sh --selftest
       - run: python3 -I tools/verify/vectorgen.py --selftest
       - run: python3 -I pi/os/rootfs-prefix.py --selftest
+      - run: python3 -I tools/entropy-lab/entropy_lab.py --selftest
       - run: sh pi/os/kconfig.sh --selftest
       - run: sh scripts/capi-exports.sh --selftest
       - run: sh scripts/check-version.sh
