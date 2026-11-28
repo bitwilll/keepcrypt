@@ -708,6 +708,7 @@ class CaptureTest {
     private fun checkScreen(screen: Screen, activity: MainActivity, name: String, lines: MutableSet<String>) {
         proveDrawn(activity, screen)
         assertFalse("a permission prompt over " + name, device.hasObject(PERMISSION_PROMPT))
+        Capture.awaitNothingOverApp(pkg, name)
         val region = region(activity)
         val display = display(activity)
         report("kc_region", "${region.left},${region.top},${region.right},${region.bottom}")
@@ -723,6 +724,8 @@ class CaptureTest {
         val found = windows(pkg)
         probe("screencap -p: ${Capture.described(cap)}; takeScreenshot(): ${Capture.described(shot)}")
         probe("$name: $capLit lit pixels in screencap, $shotLit in takeScreenshot over the app's window $region")
+        if (capLit > 0) probe("$name: screencap " + Capture.litAccount(cap, region))
+        if (shotLit > 0) probe("$name: takeScreenshot " + Capture.litAccount(shot, region))
         assertEquals("lit pixels in screencap over the app's window", 0, capLit)
         assertEquals("lit pixels in takeScreenshot over the app's window", 0, shotLit)
         assertTrue("the window's flags lack FLAG_SECURE", flagged)

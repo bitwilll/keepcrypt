@@ -66,6 +66,9 @@ internal object Capture {
     /** A pixel is black when no channel is above this (the frame checker's limit too). */
     private const val BLACK_MAX = 16
 
+    /** The system's own bars, on screen above an app's window on every image (API 36 names its navigation Taskbar). */
+    private val BARS = setOf("StatusBar", "Taskbar")
+
     /**
      * The known colour: the first screen's warning line, Color(0xFFFFD54F), within these distances
      * per channel (scaled thumbnails blend its edges). A full-screen capture of the control must hold
@@ -194,6 +197,94 @@ internal object Capture {
             }
         }
         return count
+    }
+
+    /**
+     * For a capture that shows lit pixels over the app's window, a probe line's account of them (run 45041931642,
+     * API 34: 106336 lit pixels in takeScreenshot over first_launch, screencap refused, not reproduced in three
+     * local runs): the box that holds them, and every window dumpsys window windows lists as on screen, by title,
+     * top first. A box and window titles: nothing the app drew.
+     */
+    fun litAccount(bitmap: Bitmap?, region: Rect): String {
+        if (bitmap == null) return "refused"
+        var box: Rect? = null
+        val row = IntArray(region.width())
+        for (y in region.top until region.bottom) {
+            bitmap.getPixels(row, 0, row.size, region.left, y, row.size, 1)
+            for ((i, c) in row.withIndex()) {
+                if (Color.red(c) > BLACK_MAX || Color.green(c) > BLACK_MAX || Color.blue(c) > BLACK_MAX) {
+                    val x = region.left + i
+                    box = box?.apply { union(x, y) } ?: Rect(x, y, x + 1, y + 1)
+                }
+            }
+        }
+        return "lit inside ${box ?: "nothing"}; windows on screen, top first: " + windowsOnScreen().joinToString("; ").ifEmpty { "none read" }
+    }
+
+    /**
+     * Waits until no window but the system's bars is on screen above the app's (pkg's), before what's captures
+     * (M7-18). Runs 45041931642 and 46088135689 (API 34): first_launch's takeScreenshot had 106336 lit pixels
+     * inside Rect(32, 64 - 687, 229) with SystemUI's shade window on screen above StatusBar and the app, a posted
+     * card over the app, which the capture's count took for the app's pixels. That window is on screen only while
+     * the shade or a card shows (kc34 and kc36: off on the home screen, on with the shade open, off once
+     * collapsed). So the shade is collapsed once and the windows awaited for 15 s, the wait, the windows and what
+     * was posted then named in a probe line; one that stays fails here, named. The captures' own assertions are
+     * unchanged. With no window of the app listed, nothing is awaited: checkScreen's own assertion fails that.
+     */
+    fun awaitNothingOverApp(pkg: String, what: String) {
+        val first = windowsOverApp(pkg)
+        if (first.isEmpty()) return
+        val posted = posted()
+        shellText("cmd statusbar collapse")
+        val start = SystemClock.uptimeMillis()
+        while (windowsOverApp(pkg).isNotEmpty()) {
+            if (SystemClock.uptimeMillis() - start > 15_000) {
+                throw AssertionError(
+                    "a window stayed on screen over $what for 15 s; windows on screen, top first: " +
+                        windowsOnScreen().joinToString("; ") + "; posted: " + posted,
+                )
+            }
+            SystemClock.sleep(250)
+        }
+        probe(
+            "$what: on screen over the app: ${first.joinToString("; ")}, gone after " +
+                "${SystemClock.uptimeMillis() - start} ms; posted then: $posted",
+        )
+    }
+
+    /** The on-screen windows above pkg's topmost one, the system's bars left out; none when pkg has no window. */
+    private fun windowsOverApp(pkg: String): List<String> {
+        val shown = windowsOnScreen()
+        val app = shown.indexOfFirst { it.startsWith("$pkg/") }
+        if (app < 0) return emptyList()
+        return shown.take(app).filterNot { it in BARS || it.startsWith("NavigationBar") }
+    }
+
+    /** Each posted record's package and importance (dumpsys notification's record lines). */
+    private fun posted(): String {
+        val record = Regex("""Record\(\S+ pkg=(\S+) .*? importance=(\d+)""")
+        return shellText("dumpsys notification").lines().mapNotNull { record.find(it) }
+            .joinToString("; ") { it.groupValues[1] + " (importance " + it.groupValues[2] + ")" }.ifEmpty { "none read" }
+    }
+
+    /** The titles of the windows dumpsys window windows marks isOnScreen=true, in its order (top first). */
+    fun windowsOnScreen(): List<String> {
+        val header = Regex("""^\s*Window #\d+ Window\{\S+ \S+ (.*)\}:\s*$""")
+        val shown = ArrayList<String>()
+        var title: String? = null
+        for (line in shellText("dumpsys window windows").lines()) {
+            val h = header.find(line)
+            if (h != null) {
+                title = h.groupValues[1]
+                continue
+            }
+            val t = title ?: continue
+            if (Regex("""(^|\s)isOnScreen=true(\s|$)""").containsMatchIn(line)) {
+                shown.add(t)
+                title = null
+            }
+        }
+        return shown
     }
 
     /** How many pixels of the whole capture have the known colour. */
