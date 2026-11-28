@@ -21091,6 +21091,13 @@ halves: the work that makes a release auditable and reproducible (Stages A-H, ou
   the slowest green run: 1669 s x 1.25 is 2087 s, 35 minutes; the workflow's comment says so. Other macos-26 rows
   near their budgets in that run, unchanged: journeys-5 1825 s of 2040, journeys-4 1701 s of 2040. CI owed: the
   row green.
+- CI at d63747b0 (2026-11-28), all six workflows green: release 46167464550, nightly 46167464374, iPhone
+  46167464321 (macos-26's journeys-2 took 1899 s, inside its 35 minutes, past the old 29), Pi image 46167464324,
+  CI 46167464326, Android 46167464377 (every emulator leg green, API 34 capture and API 36 registry among them).
+  M7-17's owed proof, the Android build job: "Cache hit for: Linux-X64-android-deps-central-3bb55d54...", then the
+  review fetched 499, 227 and 52 files (778, Google's Maven alone, as the local mirror B) and printed "924
+  artifacts: 359 Google's Maven (SHA-256 matched), 551 Maven Central (SHA-1 and PGP matched; 18 by a key since
+  expired), 14 accepted by name ..., 0 failed". M7-18's pager failure did not recur in this run; it stays open.
 - M7-6 (2026-11-22): the arm64 leg runs on every run of the image workflow, with GitHub's six-hour job limit as its
   timeout, until its first runs measure it; if emulation takes most of that, it moves to the weekly schedule, tags and
   dispatches, with the owner's word.
