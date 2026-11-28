@@ -1,5 +1,6 @@
 package com.keepcrypt.entropy
 
+import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -139,7 +140,8 @@ class RecordingTest {
      * once), and UI Automator's swipe never turned the pager, where the shell's input swipe across the same pager
      * does (on kc37 too); a first expand may also open only the shade's top tiles, with no pager. So the full panel
      * is awaited (expanded again if it is not there), the swipe made inside the pager's own bounds, and each page
-     * turn checked by the pager's labels, which must change.
+     * turn checked by the labels inside those bounds, which must change (the clock and the page number, outside them,
+     * turn no page: run 46192943736).
      */
     private fun tapTile() {
         expandedSettings()
@@ -152,7 +154,7 @@ class RecordingTest {
             val pager = device.findObjects(By.pkg(SYSTEMUI).scrollable(true)).map { it.visibleBounds }
                 .minByOrNull { it.width() * it.height() }
                 ?: throw AssertionError("Quick Settings has no scrollable tile pager; SystemUI shows: " + systemUiLabels())
-            val before = systemUiLabels()
+            val before = systemUiLabels(pager)
             shellText(
                 "input swipe " + (pager.left + pager.width() * 17 / 20) + " " + pager.centerY() + " " +
                     (pager.left + pager.width() * 3 / 20) + " " + pager.centerY() + " 300",
@@ -162,22 +164,24 @@ class RecordingTest {
             while (after == before && SystemClock.uptimeMillis() < deadline) {
                 SystemClock.sleep(250)
                 device.waitForIdle()
-                after = systemUiLabels()
+                after = systemUiLabels(pager)
             }
             if (after == before) {
-                // M7-18: runs 46067531702 and 46088135689 (API 36) failed here and kc36 never has (11 runs, 5 on
-                // one core). Before failing, the labels are read for 10 s more and the windows on screen named,
-                // so the next one says whether the page turned late (a slow hierarchy) or never (a lost swipe).
+                // M7-18: runs 46067531702, 46088135689 and 46192943736 (API 36) failed here and kc36 never has (11
+                // runs, 5 on one core). Before failing, the pager's labels are read for 10 s more and the windows on
+                // screen named, so the next one says whether the page turned late (a slow hierarchy) or never (a
+                // lost swipe). Run 46192943736's "changed within 10 s more" read every label of SystemUI's, the
+                // clock's among them, across a minute's turn, so it told neither.
                 val late = SystemClock.uptimeMillis() + 10_000
                 while (after == before && SystemClock.uptimeMillis() < late) {
                     SystemClock.sleep(500)
-                    after = systemUiLabels()
+                    after = systemUiLabels(pager)
                 }
                 throw AssertionError(
                     "a swipe across Quick Settings' tile pager (" + pager.toShortString() + ") did not turn it in 3 s (" +
-                        (if (after == before) "nor in 10 s more" else "its labels changed within 10 s more") +
+                        (if (after == before) "nor in 10 s more" else "its labels changed within 10 s more, to: $after") +
                         "); windows on screen, top first: " + Capture.windowsOnScreen().joinToString("; ") +
-                        "; SystemUI showed: " + before,
+                        "; the pager showed: " + before + "; SystemUI shows: " + systemUiLabels(),
                 )
             }
             probe("recorder: Quick Settings' tile pager turned a page")
@@ -202,15 +206,24 @@ class RecordingTest {
         throw AssertionError("Quick Settings never opened in full (no Edit control); SystemUI shows: " + systemUiLabels())
     }
 
-    /** Every text and description SystemUI's windows show (the window hierarchy's), for a tile that is not found. */
-    private fun systemUiLabels(): String {
+    /** Every text and description SystemUI's windows show (the window hierarchy's), or those inside [bounds] alone. */
+    private fun systemUiLabels(bounds: Rect? = null): String {
         val out = java.io.ByteArrayOutputStream()
         device.dumpWindowHierarchy(out)
         val label = Regex("(?:text|content-desc)=\"([^\"]+)\"")
         return Regex("<node [^>]*>").findAll(out.toString("UTF-8")).map { it.value }
             .filter { it.contains("package=\"$SYSTEMUI\"") }
+            .filter { node -> bounds == null || within(bounds, node) }
             .flatMap { node -> label.findAll(node).map { it.groupValues[1] } }
             .distinct().take(60).joinToString(" | ")
+    }
+
+    /** Whether a hierarchy dump's node lies inside [bounds], by its own bounds="[l,t][r,b]". */
+    private fun within(bounds: Rect, node: String): Boolean {
+        val at = Regex("bounds=\"\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\]\"").find(node)
+            ?: throw AssertionError("a node of the window hierarchy has no bounds")
+        val (left, top, right, bottom) = at.groupValues.drop(1).map { it.toInt() }
+        return bounds.contains(Rect(left, top, right, bottom))
     }
 
     private fun recording(): Boolean = shellText("dumpsys media_projection").contains(SYSTEMUI)

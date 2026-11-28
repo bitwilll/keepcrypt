@@ -200,3 +200,13 @@ scripts that read the changed one (grep for its name and its markers) and run th
 - **Rule:** in a script that starts a long-lived background process, wait for or kill a helper by its pid, never
   bare `wait`. A local proof prints a line per step, and I read its output when the expected time has passed
   instead of waiting on the end marker alone.
+
+## 2026-11-29: a diagnostic of mine that could not tell the two cases it was written to tell
+
+- **Mistake:** M7-18's check for a Quick Settings page turn, and the "late or never" diagnostic added to it, compared
+  every label SystemUI showed, the clock's among them. Run 46192943736 said "its labels changed within 10 s more" as the
+  clock went from 10:18 to 10:19, which shows neither a late page turn nor a lost swipe, and cost a whole Android run.
+- **Root cause:** the signal was a whole screen's text, not the thing being asked about, and the failure printed only
+  the state before.
+- **Rule:** a wait or a diagnostic compares the one element it is about, leaves out everything that changes on its own
+  (clock, battery, counters), and prints both sides of the comparison.
