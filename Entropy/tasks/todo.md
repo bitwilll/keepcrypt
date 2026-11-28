@@ -21436,6 +21436,18 @@ proven unable to reduce output entropy. Depends on M4.
       "empty-record-skipped" vector's rule); dice-only ignores extras. The compile-fail part of A3 was already
       held: SourceId is pub(crate) and ExtraSource has no credited variant. A4 (verifier case) is open.
 
+- D (part, 2026-11-29): pi/app/src/device/sensors.rs, the pure drivers for the recommended I2C parts over an
+  `I2cBus` (as hwrng.rs over `RawRead`): `Motion::start` reads WHO_AM_I (0x75) at 0x68, refuses anything but 0x68
+  before any write, then wakes the part (0x6B = 0x01); `read` takes registers 0x3B-0x48, 14 bytes. `Microphone::
+  start` writes the ADS1115's config (0x01 = 0x42E3: A0 to GND, 4.096 V, continuous, 860 samples a second), reads
+  it back (the status bit masked) and refuses any other; `read` takes the conversion register, 2 bytes. Any
+  failed transfer is a `SensorFault`, no retry, no default. Proof (local): `cargo test -p keepcrypt-pi`: "130
+  passed" and "64 passed" (6 new, device::sensors::tests); clippy --workspace --all-targets clean; banned-API gate
+  clean (546 files); canaries pass. Not yet: the Linux glue over rppal's I2c (the module carries an
+  `expect(dead_code)` off tests until then; the Pi target's lint is CI's, this Mac has no ARM gcc), the Settings
+  switches, the kernel's I2C options and /dev/i2c-1 in the image's allow-lists, the simulator's fake parts, and
+  any run on real parts.
+
 ### Needed from the owner before each stage (Stage A needs nothing)
 1. Approval of this plan and of M7's gate (merge of PR bitwilll/keepcrypt#12).
 2. Hardware for B to D: an Infinite Noise TRNG and a USB hub, the Pi camera, an I2S microphone, an I2C IMU; which
