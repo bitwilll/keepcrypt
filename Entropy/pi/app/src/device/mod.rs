@@ -27,11 +27,6 @@ mod panel;
 #[cfg(target_os = "linux")]
 mod paths;
 mod rootfs;
-// Not yet called by the Linux glue: PiHal reads the parts once Settings can switch them on (M8 D2).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "wired into PiHal with M8 Stage D2's settings")
-)]
 mod sensors;
 mod usb;
 

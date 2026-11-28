@@ -634,7 +634,11 @@
 #              "#[cfg(test)]" on the line right before "mod tests;"; any other tests.rs is an
 #              ordinary device file, and the exception never covers path literals. Crates and
 #              mounts: rppal:: and nix:: appear only under pi/app/src/device/, and so does extern
-#              crate (which could bring either in under another name); MNT_FORCE nowhere in pi/app
+#              crate (which could bring either in under another name); rppal's I2C, whose node is
+#              named by a number and not a path literal, is I2c::with_bus(1) (/dev/i2c-1) in
+#              pi/app/src/device/linux.rs alone, imported there as "use rppal::i2c::{self, I2c};"
+#              alone, and rppal's uart and pwm modules, a grouped or glob import from rppal's root
+#              and clock_speed (a /sys/class read) appear nowhere in pi/app; MNT_FORCE nowhere in pi/app
 #              and MNT_DETACH only in pi/app/src/device/usb.rs. Processes, threads, buffering: the
 #              process and thread modules by any path (process::, thread::, std::process,
 #              std::thread, inside a std::{..} group, a wrapped "    process," or "    thread as
@@ -1308,7 +1312,7 @@ core: a session, pool input or clock named in the games, game_random named outsi
 games, a second Session::new in pi/app, and a release probe that does not call game_random; and in
 pi/app the firmware's device rules: a path literal outside device/paths.rs or off its list, a file
 API outside device/, a file created outside device/usb.rs or any truncating, appending, renaming or
-directory API, rppal or nix outside device/, MNT_FORCE, MNT_DETACH outside device/usb.rs, a
+directory API, rppal or nix outside device/, any I2C bus but bus 1 in device/linux.rs, MNT_FORCE, MNT_DETACH outside device/usb.rs, a
 process, a thread or BufReader; and a tracked file (git ls-files) under mobile/**/build/,
 mobile/**/.gradle/ or mobile/**/.konan/, or a submodule under mobile/. Under mobile/android, by
 scope (the test source sets, :capture-control, the rest): logging and runtime-built messages,
@@ -2000,6 +2004,32 @@ tests_rs_declared() {
 # crate rppal as hw; hw::gpio::Gpio::new()); the 2018 edition needs it for nothing else.
 device_crates() {
   grep -n -a -E -e "${L}(rppal|nix)[[:space:]]*::" -e "${L}extern[[:space:]]+crate$R" -- "$1"
+}
+
+# Rule 8 as amended for M8 (the I2C node is /dev/i2c-1 alone), for every pi/app file: rppal builds
+# its I2C, UART and PWM paths from numbers and models, so the path-literal rules cannot see them.
+# I2c:: and with_bus by any path, rppal's i2c, uart and pwm modules, a grouped or glob import from
+# rppal's root (which could hide one) and clock_speed (which reads /sys/class) are hits. In
+# pi/app/src/device/linux.rs alone, sed first deletes the one import and the one open the firmware
+# makes (same h/x shape as device_paths_list).
+device_buses() {
+  buses_by_path "$1"
+}
+
+device_buses_in_linux_rs() {
+  buses_by_path "$1" \
+    -e 's/^([0-9]+:)use rppal::i2c::[{]self, I2c[}];$/\1/' \
+    -e 's/I2c::with_bus[(]1[)]//g'
+}
+
+# buses_by_path FILE SED-EXPRESSION...: device_buses over FILE with the given deletions.
+buses_by_path() {
+  f=$1
+  shift
+  ere='(^|[^A-Za-z0-9_])(I2c[[:space:]]*(::|as[^A-Za-z0-9_])|with_bus([^A-Za-z0-9_]|$)|clock_speed([^A-Za-z0-9_]|$)|rppal[[:space:]]*::[[:space:]]*([{*]|(i2c|uart|pwm)([^A-Za-z0-9_]|$)))'
+  t=$(grep -n -a -E -e "$ere" -- "$f")
+  case $? in 0) ;; 1) return 1 ;; *) return 2 ;; esac
+  kept_hits "$ere" "$@"
 }
 
 # The mount flags (tasks/todo.md, M4 group 8): MNT_FORCE nowhere in pi/app (it abandons writes),
@@ -4409,6 +4439,10 @@ EOF
           *) report Device device_write_api "$rel" ;;
         esac
         report Device mnt_force "$rel"
+        case $rel in
+          pi/app/src/device/linux.rs) report Device device_buses_in_linux_rs "$rel" ;;
+          *) report Device device_buses "$rel" ;;
+        esac
         case $rel in
           pi/app/src/device/linux.rs) report Device device_threads_in_linux_rs "$rel" ;;
           *) report Device device_threads "$rel" ;;

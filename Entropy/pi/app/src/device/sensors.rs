@@ -2,8 +2,10 @@
 //! Stage D): the motion sensor (GY-521, an MPU-6050 at 0x68) and the microphone (a MAX4466 read
 //! through an ADS1115 at 0x48), both on the Pi's I2C bus 1.
 //!
-//! - Pure: every transfer goes through an `I2cBus`, which the Linux glue implements over rppal and
-//!   the tests script. This file does no I/O of its own.
+//! - Pure: every transfer and pause goes through an `I2cBus`, which the Linux glue implements over
+//!   rppal and the tests script. This file does no I/O of its own.
+//! - A part is first spoken to when `I2cSensors` first reads it, which the app does only once
+//!   Settings has switched it on: with both switches off the bus is never touched.
 //! - Uncredited: the samples are raw register bytes for `Session::add_extra`. Nothing here counts,
 //!   estimates or tests their entropy, and no caller may credit them (core gives no way to).
 //! - Fail closed (rule 3): a part that does not answer, answers as another part, or fails a
@@ -13,6 +15,8 @@
 //!   held here.
 
 use std::io;
+
+use keepcrypt_pi::hal::{HalError, MICROPHONE_BLOCK, MOTION_BLOCK};
 
 #[cfg(test)]
 mod tests;
@@ -25,6 +29,8 @@ const MOTION_IDENTITY: u8 = 0x68;
 /// PWR_MGMT_1: 0x01 wakes the part (it powers up asleep) on the X gyroscope's clock.
 const MOTION_POWER: u8 = 0x6B;
 const MOTION_AWAKE: u8 = 0x01;
+/// The gyroscope's start-up time after waking is 30 ms: a sample taken sooner reads as zeros.
+const MOTION_WAKE_MS: u16 = 50;
 /// ACCEL_XOUT_H, the first of 14 data registers: acceleration, temperature, rotation.
 const MOTION_DATA: u8 = 0x3B;
 /// One motion sample: registers 0x3B to 0x48, as the part gives them.
@@ -37,6 +43,8 @@ const ADC_CONFIG: u8 = 0x01;
 /// Input A0 against GND, full scale 4.096 V (the amplifier's output sits at half of 3.3 V and may
 /// swing to either rail), continuous conversion, 860 samples a second, comparator off.
 const ADC_SETTINGS: [u8; 2] = [0x42, 0xE3];
+/// One conversion at 860 samples a second takes 1.2 ms: read sooner, the last one is read again.
+const ADC_CONVERSION_MS: u16 = 2;
 /// The config register's top bit reports a conversion in progress, not a setting.
 const ADC_STATUS_BIT: u8 = 0x80;
 /// One microphone sample: the conversion register, as the part gives it.
@@ -57,7 +65,77 @@ pub trait I2cBus {
     fn write(&mut self, address: u8, bytes: &[u8]) -> io::Result<()>;
     /// Writes `register` to the part at `address`, then reads exactly `out.len()` bytes into `out`.
     fn read_register(&mut self, address: u8, register: u8, out: &mut [u8]) -> io::Result<()>;
+    /// Waits `ms` milliseconds.
+    fn sleep_ms(&mut self, ms: u16);
 }
+
+/// The two parts on one bus, each started on its first read. A fault is the app's to halt on
+/// (`HalError::Motion`, `HalError::Microphone`); a part whose start failed is not marked started,
+/// so nothing here can read past it.
+#[derive(Debug)]
+pub struct I2cSensors<B> {
+    bus: B,
+    motion: Option<Motion>,
+    microphone: Option<Microphone>,
+}
+
+impl<B: I2cBus> I2cSensors<B> {
+    pub fn new(bus: B) -> Self {
+        I2cSensors {
+            bus,
+            motion: None,
+            microphone: None,
+        }
+    }
+
+    /// Fills `block` with whole motion samples, in order.
+    pub fn read_motion(&mut self, block: &mut [u8; MOTION_BLOCK]) -> Result<(), HalError> {
+        let motion = match &mut self.motion {
+            Some(motion) => motion,
+            none => {
+                let started = Motion::start(&mut self.bus).map_err(|_| HalError::Motion)?;
+                self.bus.sleep_ms(MOTION_WAKE_MS);
+                none.insert(started)
+            }
+        };
+        let (samples, rest) = block.as_chunks_mut::<MOTION_SAMPLE>();
+        if !rest.is_empty() {
+            return Err(HalError::Motion);
+        }
+        for sample in samples {
+            motion
+                .read(&mut self.bus, sample)
+                .map_err(|_| HalError::Motion)?;
+        }
+        Ok(())
+    }
+
+    /// Fills `block` with whole microphone samples, in order, each of a fresh conversion.
+    pub fn read_microphone(&mut self, block: &mut [u8; MICROPHONE_BLOCK]) -> Result<(), HalError> {
+        let microphone = match &mut self.microphone {
+            Some(microphone) => microphone,
+            none => {
+                let started = Microphone::start(&mut self.bus).map_err(|_| HalError::Microphone)?;
+                none.insert(started)
+            }
+        };
+        let (samples, rest) = block.as_chunks_mut::<MICROPHONE_SAMPLE>();
+        if !rest.is_empty() {
+            return Err(HalError::Microphone);
+        }
+        for sample in samples {
+            self.bus.sleep_ms(ADC_CONVERSION_MS);
+            microphone
+                .read(&mut self.bus, sample)
+                .map_err(|_| HalError::Microphone)?;
+        }
+        Ok(())
+    }
+}
+
+// A block is whole samples: the remainders above are always empty.
+const _: () = assert!(MOTION_BLOCK.is_multiple_of(MOTION_SAMPLE));
+const _: () = assert!(MICROPHONE_BLOCK.is_multiple_of(MICROPHONE_SAMPLE));
 
 /// The motion sensor, identified and awake. Only `start` makes one.
 #[derive(Debug)]

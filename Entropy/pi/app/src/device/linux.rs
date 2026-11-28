@@ -36,11 +36,13 @@ use nix::mount::{MntFlags, MsFlags};
 use nix::sys::mman::{MlockAllFlags, mlockall};
 use nix::time::{ClockId, clock_gettime};
 use rppal::gpio::{Gpio, InputPin, Level, OutputPin, Trigger};
+use rppal::i2c::{self, I2c};
 use rppal::spi::{self, SlaveSelect, Spi};
 
 use super::hwrng::{self, RawRead};
 use super::keys::{self, Edge, EdgeSource, KeyLoop};
 use super::panel::{Bus, PANEL, Panel};
+use super::sensors::{I2cBus, I2cSensors};
 use super::usb::{DeviceUsb, Finder, MountPlan, Mounter, SysBlock, Unmount};
 use super::{Mode, mode, paths, rootfs};
 
@@ -90,7 +92,8 @@ pub fn run() -> ! {
         Ok(device) => device,
         Err(_) => stop(panel, HalError::HwRng),
     };
-    // 7. The stick is looked up and mounted on each call, so nothing is opened for it here.
+    // 7. The stick is looked up and mounted on each call, so nothing is opened for it here; nor is
+    //    the sensors' bus, until a sensor that Settings has switched on is first read.
     let usb = DeviceUsb::new(
         Finder::new(SysFs::new(), PathBuf::from(paths::DEV)),
         KernelMounter,
@@ -101,6 +104,7 @@ pub fn run() -> ! {
         keys,
         clock: MonotonicClock,
         hwrng,
+        sensors: I2cSensors::new(I2cWires(None)),
         usb,
         rootfs,
     };
@@ -211,6 +215,49 @@ impl Bus for SpiBus {
     fn sleep_ms(&mut self, ms: u16) {
         sleep_ms(ms);
     }
+}
+
+/// The sensors' two wires: I2C bus 1 (pins 3 and 5), opened on the first transfer, so a device with
+/// both switches off in Settings never opens its node.
+struct I2cWires(Option<I2c>);
+
+impl I2cWires {
+    /// The bus, with `address` selected.
+    fn at(&mut self, address: u8) -> io::Result<&mut I2c> {
+        let i2c = match &mut self.0 {
+            Some(i2c) => i2c,
+            none => none.insert(I2c::with_bus(1).map_err(i2c_error)?),
+        };
+        i2c.set_slave_address(u16::from(address))
+            .map_err(i2c_error)?;
+        Ok(i2c)
+    }
+}
+
+impl I2cBus for I2cWires {
+    fn write(&mut self, address: u8, bytes: &[u8]) -> io::Result<()> {
+        // One write(2), one I2C message: all of it, or a fault.
+        match self.at(address)?.write(bytes).map_err(i2c_error)? {
+            written if written == bytes.len() => Ok(()),
+            _ => Err(io::ErrorKind::WriteZero.into()),
+        }
+    }
+
+    fn read_register(&mut self, address: u8, register: u8, out: &mut [u8]) -> io::Result<()> {
+        // One I2C_RDWR of two messages with a repeated start: the kernel moves both whole, or fails.
+        self.at(address)?
+            .write_read(&[register], out)
+            .map_err(i2c_error)
+    }
+
+    fn sleep_ms(&mut self, ms: u16) {
+        sleep_ms(ms);
+    }
+}
+
+/// rppal's error as the `io::Error` that `I2cBus` gives; the drivers map either to their one fault.
+fn i2c_error(error: i2c::Error) -> io::Error {
+    io::Error::other(error)
 }
 
 /// The eight key lines, inputs with pull-ups and both-edge events (pi-firmware.md
@@ -378,6 +425,7 @@ struct PiHal {
     keys: KeyLoop<GpioEdges, MonotonicClock>,
     clock: MonotonicClock,
     hwrng: HwRngDevice,
+    sensors: I2cSensors<I2cWires>,
     usb: DeviceUsb<Finder<SysFs>, KernelMounter>,
     /// The root filesystem's prefix, computed once at start-up.
     rootfs: String,
@@ -407,16 +455,13 @@ impl HwRng for PiHal {
     }
 }
 
-/// No sensor is wired in this build: the kernel has no I2C and the firmware opens no I2C node
-/// (docs/pi-firmware.md "Process rules"), so a sensor that is switched on halts the device. The
-/// parts' drivers are `device::sensors` (tasks/todo.md, M8 Stage D).
 impl Sensors for PiHal {
-    fn read_motion(&mut self, _block: &mut [u8; MOTION_BLOCK]) -> Result<(), HalError> {
-        Err(HalError::Motion)
+    fn read_motion(&mut self, block: &mut [u8; MOTION_BLOCK]) -> Result<(), HalError> {
+        self.sensors.read_motion(block)
     }
 
-    fn read_microphone(&mut self, _block: &mut [u8; MICROPHONE_BLOCK]) -> Result<(), HalError> {
-        Err(HalError::Microphone)
+    fn read_microphone(&mut self, block: &mut [u8; MICROPHONE_BLOCK]) -> Result<(), HalError> {
+        self.sensors.read_microphone(block)
     }
 }
 

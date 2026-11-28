@@ -12,6 +12,7 @@ use super::*;
 enum Transfer {
     Write(u8, Vec<u8>),
     Read(u8, u8, usize),
+    Sleep(u16),
 }
 
 /// A bus that answers each read from its script, in order; a `None` answer, or a script that has
@@ -53,6 +54,10 @@ impl I2cBus for Bus {
             }
             _ => Err(ErrorKind::Other.into()),
         }
+    }
+
+    fn sleep_ms(&mut self, ms: u16) {
+        self.seen.push(Transfer::Sleep(ms));
     }
 }
 
@@ -193,4 +198,95 @@ fn a_missing_or_failing_converter_is_a_fault_with_no_retry() {
         Err(SensorFault::Microphone)
     );
     assert_eq!(unplugged.seen.len(), 3);
+}
+
+#[test]
+fn nothing_touches_the_bus_before_a_first_read() {
+    let sensors = I2cSensors::new(Bus::default());
+    assert!(sensors.bus.seen.is_empty());
+}
+
+#[test]
+fn a_motion_block_is_eight_samples_and_the_part_is_started_once() {
+    let mut answers = vec![vec![0x68u8]];
+    answers.extend((0..16u8).map(|n| vec![n; MOTION_SAMPLE]));
+    let mut sensors = I2cSensors::new(Bus {
+        answers: answers.into_iter().map(Some).collect(),
+        ..Bus::default()
+    });
+    let mut block = [0u8; MOTION_BLOCK];
+    for first in [0u8, 8] {
+        sensors.read_motion(&mut block).expect("a block");
+        for (n, sample) in (first..).zip(block.chunks(MOTION_SAMPLE)) {
+            assert_eq!(sample, [n; MOTION_SAMPLE]);
+        }
+    }
+    let mut want = vec![
+        Transfer::Read(0x68, 0x75, 1),
+        Transfer::Write(0x68, vec![0x6B, 0x01]),
+        Transfer::Sleep(50),
+    ];
+    want.extend(vec![Transfer::Read(0x68, 0x3B, 14); 16]);
+    assert_eq!(sensors.bus.seen, want);
+}
+
+#[test]
+fn a_microphone_block_is_eight_fresh_conversions_and_the_part_is_started_once() {
+    let mut answers = vec![vec![0x42u8, 0xE3]];
+    answers.extend((0..16u8).map(|n| vec![n; MICROPHONE_SAMPLE]));
+    let mut sensors = I2cSensors::new(Bus {
+        answers: answers.into_iter().map(Some).collect(),
+        ..Bus::default()
+    });
+    let mut block = [0u8; MICROPHONE_BLOCK];
+    for first in [0u8, 8] {
+        sensors.read_microphone(&mut block).expect("a block");
+        for (n, sample) in (first..).zip(block.chunks(MICROPHONE_SAMPLE)) {
+            assert_eq!(sample, [n; MICROPHONE_SAMPLE]);
+        }
+    }
+    let mut want = vec![
+        Transfer::Write(0x48, vec![0x01, 0x42, 0xE3]),
+        Transfer::Read(0x48, 0x01, 2),
+    ];
+    for _ in 0..16 {
+        want.extend([Transfer::Sleep(2), Transfer::Read(0x48, 0x00, 2)]);
+    }
+    assert_eq!(sensors.bus.seen, want);
+}
+
+#[test]
+fn a_fault_part_way_through_a_block_is_the_fault_of_its_part() {
+    let mut motion = I2cSensors::new(Bus::answering(&[Some(&[0x68]), Some(&MOTION_BYTES), None]));
+    assert_eq!(
+        motion.read_motion(&mut [0; MOTION_BLOCK]),
+        Err(HalError::Motion)
+    );
+    let mut microphone =
+        I2cSensors::new(Bus::answering(&[Some(&[0x42, 0xE3]), Some(&[1, 2]), None]));
+    assert_eq!(
+        microphone.read_microphone(&mut [0; MICROPHONE_BLOCK]),
+        Err(HalError::Microphone)
+    );
+}
+
+#[test]
+fn a_part_whose_start_failed_is_never_read() {
+    // Asked again (the app halts instead), it is identified again, never read as started.
+    let mut motion = I2cSensors::new(Bus::answering(&[Some(&[0x70]), Some(&[0x70])]));
+    let mut microphone = I2cSensors::new(Bus::answering(&[Some(&[0; 2]), Some(&[0; 2])]));
+    for _ in 0..2 {
+        assert_eq!(
+            motion.read_motion(&mut [0; MOTION_BLOCK]),
+            Err(HalError::Motion)
+        );
+        assert_eq!(
+            microphone.read_microphone(&mut [0; MICROPHONE_BLOCK]),
+            Err(HalError::Microphone)
+        );
+    }
+    let identified = Transfer::Read(0x68, 0x75, 1);
+    assert_eq!(motion.bus.seen, [identified.clone(), identified]);
+    let read = |t: &Transfer| matches!(t, Transfer::Read(0x48, ADC_CONVERSION, _));
+    assert!(!microphone.bus.seen.iter().any(read));
 }

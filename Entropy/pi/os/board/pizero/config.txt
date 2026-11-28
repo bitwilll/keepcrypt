@@ -6,6 +6,8 @@ gpu_mem_256=100
 gpu_mem_512=100
 gpu_mem_1024=100
 dtparam=spi=on
+# The phase-2 sensors' bus, /dev/i2c-1 on BCM 2 and 3 (pins 3 and 5), at 100 kHz.
+dtparam=i2c_arm=on
 dtparam=audio=off
 enable_uart=0
 disable_splash=1

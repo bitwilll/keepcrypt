@@ -84,8 +84,8 @@ selftest() {
   pass=0
   fail=0
   kcase clean 0 "kconfig.sh: $st/out.config written, $(grep -c -e '=y$' "$fragment") options built in" ''
-  kcase forbidden-selected-back-on 1 'kconfig.sh: CONFIG_I2C, forbidden, is in the result: CONFIG_I2C=y' \
-    'CONFIG_I2C=y'
+  kcase forbidden-selected-back-on 1 'kconfig.sh: CONFIG_I2C_SLAVE, forbidden, is in the result: CONFIG_I2C_SLAVE=y' \
+    'CONFIG_I2C_SLAVE=y'
   kcase required-dropped 1 'kconfig.sh: CONFIG_SQUASHFS is not =y in the result' \
     '# CONFIG_SQUASHFS is not set'
   kcase module-left 1 'kconfig.sh: a module is left: CONFIG_ZZ_STUB=m' 'CONFIG_ZZ_STUB=m'

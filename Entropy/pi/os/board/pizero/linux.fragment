@@ -9,6 +9,11 @@
 # SPI, for the display.
 CONFIG_SPI_BCM2835=y
 CONFIG_SPI_SPIDEV=y
+# I2C, for the phase-2 sensors (M8 Stage D): the one bus, its driver and its device node, which the
+# firmware opens only once a sensor is switched on (rule 8).
+CONFIG_I2C=y
+CONFIG_I2C_CHARDEV=y
+CONFIG_I2C_BCM2835=y
 # GPIO, for the keys, the display's DC and reset, and the backlight.
 CONFIG_PINCTRL_BCM2835=y
 CONFIG_GPIO_CDEV=y
@@ -82,7 +87,7 @@ CONFIG_NULL_TTY=y
 # CONFIG_USER_NS is not set
 # CONFIG_IO_URING is not set
 # CONFIG_BINFMT_MISC is not set
-# No sound, cameras, graphics, input devices or I2C (I2C until M8).
+# No sound, cameras, graphics or input devices.
 # CONFIG_SOUND is not set
 # CONFIG_MEDIA_SUPPORT is not set
 # CONFIG_DRM is not set
@@ -91,7 +96,12 @@ CONFIG_NULL_TTY=y
 # USB_HID defaults to y (bcmrpi_defconfig does not set it) and selects HID: a USB keyboard.
 # CONFIG_USB_HID is not set
 # CONFIG_INPUT_JOYDEV is not set
-# CONFIG_I2C is not set
+# No I2C but that: no second driver for the same controller, no multiplexers, no target mode.
+# CONFIG_I2C_BCM2708 is not set
+# CONFIG_I2C_BRCMSTB is not set
+# CONFIG_I2C_GPIO is not set
+# CONFIG_I2C_MUX is not set
+# CONFIG_I2C_SLAVE is not set
 # No USB drivers but mass storage.
 # CONFIG_USB_SERIAL is not set
 # CONFIG_USB_UAS is not set

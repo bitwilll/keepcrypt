@@ -21367,8 +21367,9 @@ proven unable to reduce output entropy. Depends on M4.
       each extra is absorbed as `id || len (u64 BE) || data` after, never in place of, a credited record.
 - [ ] A3 `trybuild` compile-fail: no public path constructs a credited source id from an ExtraSource; dice-only
       mode's `add_extra` does nothing (vector).
-- [ ] A4 The offline verifier and vectors gain an extras transcript case (D recomputed with Camera, Microphone,
-      Motion and InputTiming records).
+- [x] A4 The offline verifier and vectors gain an extras transcript case (D recomputed with Camera, Microphone,
+      Motion and InputTiming records). Already held: `vectors/agreement.json` has extras cases for all four sources
+      (about 500 each for the camera and the microphone), which `tools/verify` recomputes (it knows 0x0103 and 0x0104).
 
 ### Stage B: entropy-lab capture tool and bench image (tools/entropy-lab, pi/os)
 - [ ] B1 `tools/entropy-lab/`: capture raw samples before any hashing to a file (hwrng, and the TRNG's raw mode),
@@ -21462,6 +21463,28 @@ proven unable to reduce output entropy. Depends on M4.
   On the device the switches halt for now (fail closed): PiHal opens no I2C node. WAITING ON THE OWNER: CLAUDE.md
   rule 8 names the GPIO and SPI nodes only, so `/dev/i2c-1` (rule 8, pi-firmware.md's Process rules, paths.rs, the
   grep gate, the kernel's I2C options and the forbidden list) is not touched without that word.
+
+- The owner's answers (2026-11-29): "1. yes add security rule also 2. mic change is ok". So: CLAUDE.md rule 8 names
+  the I2C node `/dev/i2c-1`, only once a phase-2 sensor is switched on; the analog microphone through the ADS1115 is
+  settled.
+- D1 (part, 2026-11-29), the I2C node and the glue: pi-firmware.md's Process rules list `/dev/i2c-1`; rppal names it
+  (`I2c::with_bus(1)`), so paths.rs holds no new literal, and the gate's new Device rule holds rppal's I2C to that
+  one call in `device/linux.rs` (with rppal's uart and pwm modules, a grouped or glob import from rppal's root and
+  `clock_speed` refused everywhere in pi/app; 12 fixtures). `I2cSensors` starts a part on its first read, the bus is
+  opened on its first transfer: with both switches off the node is never opened. Pauses: 50 ms after the motion
+  sensor wakes, 2 ms before each microphone sample (a conversion takes 1.2 ms). Kernel: I2C, I2C_CHARDEV and
+  I2C_BCM2835 required; I2C_BCM2708, I2C_BRCMSTB, I2C_GPIO, I2C_MUX and I2C_SLAVE forbidden; config.txt
+  `dtparam=i2c_arm=on` (bcm270x-rpi.dtsi's override at the pin; alias i2c1; the driver's only quirk is no clock
+  stretching). expected/linux.config holds those options but is not yet the build's: the first image build at this
+  commit shows its full diff (I2C=y offers many more drivers), and any it turns on gets a forbidden line.
+  Proof (local): keepcrypt-pi 134 and 69 passed (5 new); the Pi target's clippy, all targets, clean here for the first
+  time (a stub C compiler, for checking alone: `cargo clippy` never links); banned-API gate clean (546 files);
+  --os-config clean; kconfig.sh --selftest 6 passed. Not yet: any run on real parts.
+- Android 46192943736 at 544f54ff: API 36's RecordingTest again (stopping the recorder; "labels changed within 10 s
+  more"). The diagnostic was mine and wrong: it compared every label of SystemUI's, the clock's too (10:18 PM, the
+  test ending at 22:19:02), so neither "late" nor "lost" is shown, and the turn check itself could pass on a minute's
+  change. Both now compare the labels inside the pager's bounds alone, and print both sides. Still open; no retry is
+  added (not reproduced on kc36). Local (kc36): RecordingTest OK 3 of 3 with the change, the pager turned each time.
 
 ### Needed from the owner before each stage (Stage A needs nothing)
 1. Approval of this plan and of M7's gate (merge of PR bitwilll/keepcrypt#12).
