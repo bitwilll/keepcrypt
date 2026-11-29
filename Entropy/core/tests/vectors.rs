@@ -226,7 +226,7 @@ fn seal_json_vector_1_through_a_checked_backup() {
     assert_eq!(
         seal.recheck_url(),
         format!(
-            "https://registry.invalid/check#t={}",
+            "https://nocash.org/keepcryptdb/check#t={}",
             text(&vector["seal_tag_hex"])
         )
     );

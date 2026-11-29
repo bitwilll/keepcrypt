@@ -1017,7 +1017,7 @@ mod tests {
                 .start_check()
                 .expect("checking");
             let url = format!(
-                "https://registry.invalid/check#t={}&n={}",
+                "https://nocash.org/keepcryptdb/check#t={}&n={}",
                 text(&seed["seal_tag_hex"]),
                 text(&seed["nonce_hex"])
             );

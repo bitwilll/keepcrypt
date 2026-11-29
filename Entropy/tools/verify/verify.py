@@ -107,7 +107,7 @@ TAG_SEAL_TAG = b"KCE/v1/seal-tag"
 TAG_GO = b"KCE/v1/go"
 # The registry origin in every URL a QR carries, as core's REGISTRY_ORIGIN (core/src/seal.rs): a
 # placeholder until M9 (tasks/todo.md, "Later"; the paths are Q6d's).
-REGISTRY_ORIGIN = "https://registry.invalid"
+REGISTRY_ORIGIN = "https://nocash.org/keepcryptdb"
 
 # Check 6 and vectors/keepcrypt.json: C, E and the dice quota (tasks/todo.md, M1 group 3; CLAUDE.md
 # "Domain constants"). vectorgen.py holds the pool and health-test model.
@@ -2004,11 +2004,11 @@ KNOWN_ANSWERS = {
         "seal_tag_hex": "2b8103c8dd64611df5c8c28b8fbf864a1005372f5da06a5777f92708ce79cb5c",
         "nonce_hex": "0001020304050607",
         "seal_code": "JXP3RDXYACJZ1NAX3RGQDJCJJN",
-        "recheck_url": "https://registry.invalid/check#t="
+        "recheck_url": "https://nocash.org/keepcryptdb/check#t="
                        "2b8103c8dd64611df5c8c28b8fbf864a1005372f5da06a5777f92708ce79cb5c",
-        "check_url": "https://registry.invalid/check#t=2b8103c8dd64611df5c8c28b8fbf864a1005372f5da06a5777f92708ce79cb5c"
+        "check_url": "https://nocash.org/keepcryptdb/check#t=2b8103c8dd64611df5c8c28b8fbf864a1005372f5da06a5777f92708ce79cb5c"
                      "&n=0001020304050607",
-        "register_url": "https://registry.invalid/register#c=JXP3RDXYACJZ1NAX3RGQDJCJJN",
+        "register_url": "https://nocash.org/keepcryptdb/register#c=JXP3RDXYACJZ1NAX3RGQDJCJJN",
     },
     # vectors/braille.json "words", the six entries of the braille group, as insert lines at position 01 of one
     # device, sequence 01 (tasks/todo.md, M2 group 4).
@@ -2050,7 +2050,7 @@ KNOWN_ANSWERS = {
                 "seal-grid: .##..##.",
                 "seal-grid: ###..###",
                 "seal-grid: ........",
-                "recheck-url: https://registry.invalid/check#t="
+                "recheck-url: https://nocash.org/keepcryptdb/check#t="
                 "e9006c46e0a02487611658d1e7d76c41bfe943861d4b0dfb7f3bcedfdb426539",
                 "insert: 01 device 1/1 seq 01 seedbook 1406 quick | ⠟q ⠥u ⠊i/e ⠉c ⠅k~ | ⠟⠥⠊⠉⠅",
                 "insert: 02 device 1/1 seq 02 seedbook 1519 saddle | ⠎s ⠁a ⠙d/f ⠙d/f ⠇l~ | ⠎⠁⠙⠙⠇⠑",
@@ -2097,7 +2097,7 @@ KNOWN_ANSWERS = {
                 "seal-grid: ##.##.##",
                 "seal-grid: ###..###",
                 "seal-grid: ..#..#..",
-                "recheck-url: https://registry.invalid/check#t="
+                "recheck-url: https://nocash.org/keepcryptdb/check#t="
                 "caeb994de2afc72922707e3cc20320ad70fc5ba92cdb83b8b13168172a3cca0c",
                 "insert: 01 device 1/2 seq 01 seedbook 0873 home | ⠓h/j ⠕o ⠍m ⠑e/i -- | ⠓⠕⠍⠑",
                 "insert: 02 device 1/2 seq 02 seedbook 0613 erode | ⠑e/i ⠗r/w ⠕o ⠙d/f ⠑e/i~ | ⠑⠗⠕⠙⠑",

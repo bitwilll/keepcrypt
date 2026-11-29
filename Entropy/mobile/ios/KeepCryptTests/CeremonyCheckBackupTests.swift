@@ -22,7 +22,7 @@ final class CeremonyCheckBackupTests: XCTestCase {
     }
 
     /// The registry's origin in every QR's text until M9 (core's seal module; Android's Checker.ORIGIN).
-    private let origin = "https://registry.invalid"
+    private let origin = "https://nocash.org/keepcryptdb"
 
     private func backup() throws -> [String: Any] {
         try XCTUnwrap(JSONSerialization.jsonObject(with: Vectors.resource("backup", "json")) as? [String: Any])
