@@ -220,3 +220,13 @@ scripts that read the changed one (grep for its name and its markers) and run th
   the pager's six-tenths line) changed without my noticing.
 - **Rule:** a trial that stands in for a test uses that test's own numbers and changes one thing at a time; the fix is then
   proved in the test itself, under the load that broke it, before it is pushed.
+
+## 2026-11-29: CI's lint failed on a script that reads the one I changed
+
+- **Mistake:** I changed scripts/banned-api-check.sh (a new catch rule) and ran its own selftests, not
+  scripts/banned-api-faults.sh, which traces it and wants a fixture for every caller of a helper; CI's lint failed and
+  skipped fmt and clippy behind it.
+- **Root cause:** the push checks list had never held banned-api-faults.sh, and I used that list instead of asking which
+  scripts read the changed file.
+- **Rule:** the push checks hold every script CI's lint and gates jobs run; a new CI script step is added to them in the
+  same change.

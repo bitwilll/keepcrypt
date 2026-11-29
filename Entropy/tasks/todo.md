@@ -21571,6 +21571,22 @@ Facts read from the pinned kernel (2569533d6c33) and the makers' pages; what was
   open by name. The shipped device then stays smaller, and no security property waits on any of the three: the dice,
   getrandom and the tested hwrng carry the seed.
 
+- The owner's answer (2026-11-29): "yesm go ahead continue" to both: P1, P2 and P3 move to M8b (docs/build-plan.md has its
+  row); M8's gate report may list "credits backed by `ea_non_iid` data" as an accepted exception. Not a word on merging
+  or on M9.
+- CI at e5776a41: Android 46240339881 and Pi image 46240339933 green; Entropy CI 46240339842's lint job failed in
+  scripts/banned-api-faults.sh: the gate's new kt_catch_frames was reached by no fixture of its list. The camera fixture
+  added; local: "741 runs (3 ways): 741 passed, 0 failed, in 410 s". The push checks run it from now on.
+
+### M8 gate report (2026-11-29; docs/build-plan.md, the M8 row)
+| Gate item | State |
+| --- | --- |
+| Tests prove extras can never satisfy a quota | MET: core/tests/extras_quota.rs (6), SourceId and ExtraSource's types, 500+ agreement cases a source in the offline verifier, the phones' model tests (device progress unchanged) |
+| Credits backed by `ea_non_iid` data | NOT MET, accepted by the owner as an exception until M8b: no Pi capture exists. `/dev/hwrng` stays at 4 bits a byte and H = 4, no new source is credited at all. The tool, the container and NIST's program are ready and checked against NIST's own answers |
+Done: the I2C motion sensor and microphone on the Pi (drivers, Settings, kernel, gate), the camera and microphone on both
+phones, the entropy lab. Not shown by any run so far: either sensor on a real Pi; a real frame or sound on a real phone.
+Owed from earlier gates and unchanged: M7's auditor, third-party rebuild, minisign key, H3 ruleset, Stage D.
+
 ### Needed from the owner before each stage (Stage A needs nothing)
 1. Approval of this plan and of M7's gate (merge of PR bitwilll/keepcrypt#12).
 2. Hardware for B to D: an Infinite Noise TRNG and a USB hub, the Pi camera, an I2S microphone, an I2C IMU; which

@@ -1,5 +1,7 @@
 # KeepCrypt-Entropy: phase-2 DIY hardware build
 
+> **Buy now:** the motion sensor, the microphone amplifier, its converter, the header and wires. **Wait (M8b):** the Pi camera and the noise source; the firmware does not use them yet.
+
 This is the build sheet for the optional phase-2 parts of the Raspberry Pi device: the external noise source
 and the three uncredited extras (camera, microphone, motion sensor). The phase-1 device in
 [pi-firmware.md](pi-firmware.md) works without any of them. Status: recommended parts, chosen in milestone M8
