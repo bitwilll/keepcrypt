@@ -72,11 +72,13 @@
 		AC0000000000000000000112 /* Exceptions for "KeepCrypt" folder in "KeepCryptTests" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				CameraSource.swift,
 				CaptureShield.swift,
 				Ceremony.swift,
 				Core.swift,
 				DrawingMath.swift,
 				KitLayout.swift,
+				MicrophoneSource.swift,
 				Pads.swift,
 				PressGuard.swift,
 				Screen.swift,

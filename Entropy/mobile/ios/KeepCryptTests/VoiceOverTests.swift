@@ -56,6 +56,13 @@ final class VoiceOverTests: XCTestCase {
         XCTAssertTrue(source.contains("tag = MORE_BELOW_TAG, live = true"))
         XCTAssertTrue(source.contains("const val MORE_BELOW_TAG = \"more_below\""))
         android.insert("more_below")
+        // The two extras' lines, whose tags StartScreens.kt builds.
+        XCTAssertTrue(source.contains("tag = extraLineTag(kind),\n                live = true"))
+        XCTAssertTrue(source.contains("fun extraLineTag(kind: PhoneExtra): String = extraTag(kind) + \"_line\""))
+        for tag in ["extra_camera", "extra_microphone"] {
+            XCTAssertTrue(source.contains("-> \"" + tag + "\""))
+            android.insert(tag + "_line")
+        }
         XCTAssertEqual(androidLiveLineIds, android, "Android's live lines")
         XCTAssertEqual(liveLineIds.subtracting(androidLiveLineIds), ["network_state"], "the iPhone's own")
         XCTAssertFalse(source.contains("tag = \"network_state\""), "network_state is the iPhone's own line")

@@ -9,8 +9,8 @@
 // insert 2 read as insert 3's word (a wrong insert) and read again, the rest matched; and the backup saved
 // through the Save hook in its corrupt mode (a byte of the read-back changed): the save names the verify's
 // refusal, and Skip goes on. The simulator has no camera, so a camera allowed but absent (scanMissing) and one
-// that fails are the model's tests' (CeremonyScanStopTests) and I2's. Through the UI alone but the hooks and iOS's
-// prompt.
+// that fails are the model's tests' (CeremonyScanStopTests) and I2's. Also M8 E1's refused microphone
+// on Device entropy. Through the UI alone but the hooks and iOS's prompts.
 
 #if KC_TEST_HOOKS
 import XCTest
@@ -20,6 +20,56 @@ final class CheckEdgesUITests: XCTestCase {
     /// every later step failing for it.
     override func setUp() {
         continueAfterFailure = false
+    }
+
+    /// iOS's permission prompt, from SpringBoard: refused, as a person may.
+    private func refusePrompt(_ what: String) {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let refuse = springboard.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Don")).firstMatch
+        XCTAssertTrue(refuse.waitForExistence(timeout: 30), what)
+        // M6-28 on SpringBoard's prompt (run 44887514334 at 491b3cdf, iOS 26.5): the tap was sent and the prompt
+        // stayed, the app's scene not active 60 s on, and it covered the app for every test after. A tap whose
+        // prompt is still up 5 s on is tapped again, named; three that leave it up fail here.
+        var attempt = 1
+        while true {
+            refuse.tap()
+            if refuse.waitForNonExistence(timeout: 5) { break }
+            XCTAssertLessThan(attempt, 3, "\(what): still up after \(attempt) taps of Don't Allow")
+            pass("probe: Don't Allow: tap \(attempt) left \(what) up; tapped again")
+            attempt += 1
+        }
+    }
+
+    /// M8 E1: the microphone extra, off as Device entropy opens, asks for its permission as it is switched on,
+    /// and never before; refused at iOS's own prompt, which leaves the scene inactive and not the app left, it
+    /// stays off, says so, and the ceremony goes on to the commitment.
+    func testARefusedMicrophoneStaysOffSaysSoAndTheCeremonyGoesOn() {
+        let app = XCUIApplication()
+        // The prompt is asked once an install: this test's own is fresh however often it has run here.
+        app.resetAuthorizationStatus(for: .microphone)
+        app.toHome()
+        app.press("new_seed")
+        app.on("length", "Length")
+        app.press("words_12")
+        app.on("device_entropy", "Device entropy", timeout: 120)
+        app.waitLabel("extra_camera_line", "Cover the camera lens, then switch this on: up to 30 frames are mixed in.")
+        app.waitLabel("extra_microphone_line", "Switched on, 2 seconds of sound are mixed in.")
+        let microphone = app.element("extra_microphone")
+        XCTAssertEqual(app.element("extra_camera").label, "Use the camera")
+        XCTAssertEqual(app.element("extra_camera").value as? String, "off")
+        XCTAssertEqual(microphone.label, "Use the microphone")
+        XCTAssertEqual(microphone.value as? String, "off")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCTAssertFalse(springboard.alerts.firstMatch.exists, "no prompt before the switch")
+        app.pressUntil(microphone, "the microphone's switch to iOS's prompt", placed: true) { springboard.alerts.firstMatch.exists }
+        refusePrompt("iOS's microphone prompt as the switch is turned on")
+        app.on("device_entropy", "Device entropy, kept")
+        app.waitLabel("extra_microphone_line", "The phone did not allow the microphone. The ceremony goes on without it.")
+        XCTAssertEqual(microphone.value as? String, "off")
+        pass("extras: the microphone refused at iOS's prompt, off, its line said")
+        app.press("continue")
+        app.on("commitment", "the commitment, without the microphone", timeout: 120)
+        XCTAssertEqual(hexBytes(app.element("commitment_hex").label).count, 32, "C as 32 bytes")
     }
 
     func testARefusedCameraOffersSettingsAndTheCodeAMirrorMisreadAndAWrongInsertAreReadAgainAndACorruptSaveIsRefused() throws {
@@ -35,21 +85,7 @@ final class CheckEdgesUITests: XCTestCase {
         app.press("show_check_qr")
         app.on("check_qr", "the check QR")
         app.press("scan_qr")
-        // iOS's camera prompt, from SpringBoard: refused, as a person may.
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let refuse = springboard.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Don")).firstMatch
-        XCTAssertTrue(refuse.waitForExistence(timeout: 30), "iOS's camera prompt as the scan starts")
-        // M6-28 on SpringBoard's prompt (run 44887514334 at 491b3cdf, iOS 26.5): the tap was sent and the prompt
-        // stayed, the app's scene not active 60 s on, and it covered the app for every test after. A tap whose
-        // prompt is still up 5 s on is tapped again, named; three that leave it up fail here.
-        var attempt = 1
-        while true {
-            refuse.tap()
-            if refuse.waitForNonExistence(timeout: 5) { break }
-            XCTAssertLessThan(attempt, 3, "iOS's camera prompt still up after \(attempt) taps of Don't Allow")
-            pass("probe: Don't Allow: tap \(attempt) left iOS's camera prompt up; tapped again")
-            attempt += 1
-        }
+        refusePrompt("iOS's camera prompt as the scan starts")
         app.on("scan", "the scan screen")
         app.waitLabel(
             "scan_line", "The camera was not allowed, so the go-ahead QR cannot be scanned. Type the go-ahead code instead: the check stays open.")

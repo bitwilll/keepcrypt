@@ -16,8 +16,13 @@ N: android=http://schemas.android.com/apk/res/android (line=12)
         A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.permission.DETECT_SCREEN_RECORDING" (Raw: "android.permission.DETECT_SCREEN_RECORDING")
       E: uses-permission (line=23)
         A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.permission.CAMERA" (Raw: "android.permission.CAMERA")
+      E: uses-permission (line=23)
+        A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.permission.RECORD_AUDIO" (Raw: "android.permission.RECORD_AUDIO")
       E: uses-feature (line=24)
         A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.hardware.camera" (Raw: "android.hardware.camera")
+        A: http://schemas.android.com/apk/res/android:required(0x0101028e)=false
+      E: uses-feature (line=24)
+        A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.hardware.microphone" (Raw: "android.hardware.microphone")
         A: http://schemas.android.com/apk/res/android:required(0x0101028e)=false
       E: permission (line=28)
         A: http://schemas.android.com/apk/res/android:name(0x01010003)="com.keepcrypt.entropy.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" (Raw: "com.keepcrypt.entropy.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")

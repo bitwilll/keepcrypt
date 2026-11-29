@@ -3,7 +3,8 @@
 // capture session with a metadata output for QR codes and no preview layer, so nothing the camera sees is
 // drawn, and the app never receives a frame: AVFoundation decodes the code and hands its text, which goes to
 // found once and is not kept here; core parses and judges it (the model's onGoAheadText). The camera is
-// asked for as the scan screen starts a scan, and only then (NSCameraUsageDescription). A refused or
+// asked for as the scan screen starts a scan (its other use is CameraSource's extra, asked for at its own
+// switch; NSCameraUsageDescription). A refused or
 // restricted camera, a phone with none, or a session that fails or is interrupted ends the scan with why.
 // A camera input that cannot be made once access was granted ends the app: its creation throws, and rule 3
 // lets that error end only in Ceremony.halt or a rethrow (D4's plan, (2)).

@@ -154,14 +154,50 @@ fun Length(testRegistry: Boolean, onWords: (Words) -> Unit) {
     }
 }
 
+/** Device entropy's line above the two switches. */
+const val EXTRAS_NOTE = "Two extras, off by default. They add no credit, and nothing they take is shown, saved or sent."
+
+/** A switched extra's label, its test tag, and the test tag of the line under it. */
+fun extraLabel(kind: PhoneExtra): String = when (kind) {
+    PhoneExtra.PhoneCamera -> "Use the camera"
+    PhoneExtra.PhoneMicrophone -> "Use the microphone"
+}
+
+fun extraTag(kind: PhoneExtra): String = when (kind) {
+    PhoneExtra.PhoneCamera -> "extra_camera"
+    PhoneExtra.PhoneMicrophone -> "extra_microphone"
+}
+
+fun extraLineTag(kind: PhoneExtra): String = extraTag(kind) + "_line"
+
+/** The line under a switched extra: what it does, or why it is off. */
+fun extraLine(kind: PhoneExtra, state: ExtraState): String = when (kind) {
+    PhoneExtra.PhoneCamera -> when (state) {
+        ExtraState.Off, ExtraState.Asking -> "Cover the camera lens, then switch this on: up to $EXTRA_FRAMES frames are mixed in."
+        ExtraState.On -> "Cover the camera lens. Its frames are being mixed in."
+        ExtraState.Mixed -> "The camera's frames are mixed in. It has stopped."
+        ExtraState.Refused -> "The phone did not allow the camera. The ceremony goes on without it."
+        ExtraState.Missing -> "This phone has no camera the app can use. The ceremony goes on without it."
+    }
+    PhoneExtra.PhoneMicrophone -> when (state) {
+        ExtraState.Off, ExtraState.Asking -> "Switched on, 2 seconds of sound are mixed in."
+        ExtraState.On -> "The sound is being mixed in."
+        ExtraState.Mixed -> "2 seconds of sound are mixed in. The microphone has stopped."
+        ExtraState.Refused -> "The phone did not allow the microphone. The ceremony goes on without it."
+        ExtraState.Missing -> "This phone has no microphone the app can use. The ceremony goes on without it."
+    }
+}
+
 /**
  * Device entropy, Mixed mode only (docs/mobile-apps.md, step 6, and "Entropy sources on phones"): the
  * default mode's one sentence; touches and the phone's motion go into the pool while it shows, with
- * no credit (the model's touched and its motion source), and Continue makes the commitment, which
- * reads the phone's random source.
+ * no credit (the model's touched and its motion source); the two switched extras, off on every entry
+ * ("The camera and microphone extras"; the model's switchExtra), each with a line that says what it
+ * does or why it is off, its switch disabled once it is mixed in; and Continue makes the commitment,
+ * which reads the phone's random source.
  */
 @Composable
-fun DeviceEntropy(testRegistry: Boolean, onContinue: () -> Unit) {
+fun DeviceEntropy(state: UiState, testRegistry: Boolean, onSwitch: (PhoneExtra) -> Unit, onContinue: () -> Unit) {
     KitScreen(
         screenId(Screen.DeviceEntropy),
         testRegistry,
@@ -175,6 +211,25 @@ fun DeviceEntropy(testRegistry: Boolean, onContinue: () -> Unit) {
                 "you continue.",
             KitType.small,
         )
+        Gap(8)
+        KitText(EXTRAS_NOTE, KitType.small)
+        for (kind in PhoneExtra.entries) {
+            val at = state.extra(kind)
+            val off = at == ExtraState.Refused || at == ExtraState.Missing
+            KitSwitch(
+                extraLabel(kind),
+                extraTag(kind),
+                on = at == ExtraState.On || at == ExtraState.Mixed,
+                enabled = at != ExtraState.Mixed,
+                onPress = { onSwitch(kind) },
+            )
+            KitText(
+                extraLine(kind, at),
+                if (off) KitType.body.copy(color = KitColors.warning) else KitType.small,
+                tag = extraLineTag(kind),
+                live = true,
+            )
+        }
     }
 }
 

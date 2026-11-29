@@ -21524,6 +21524,28 @@ proven unable to reduce output entropy. Depends on M4.
   NIST's truerand_8bit.bin as a stand-in for both files (not a capture; nothing of it is kept): "H 6.638405 bits a
   byte", rc 0, 25 s, so both output patterns hold for v1.1.8's real output.
 
+- E1 (part, 2026-11-29): the camera and microphone extras on both phones, as docs/mobile-apps.md's new paragraph says: two
+  switches on Device entropy, off on every entry; the permission asked at the switch alone; refused or missing leaves it
+  off and the ceremony goes on; at most 30 luminance frames (320x240 to 640x480), or 2 seconds of PCM, to core as sources
+  0x0103 and 0x0104, uncredited, every buffer wiped; stopped at the bound, switched off, Continue, the screen or the app
+  left, a wipe; a source that ran and fails halts. Wire bytes 3 and 4 (ffi/src/wire.rs, each pinned by a test). Gate:
+  KtDevice and the new SwDevice name the files that may touch the camera or the microphone, and refuse recorders,
+  encoders, players, previews and the photo library everywhere; one new catch (CameraAccessException in
+  extras/CameraSource.kt, which halts); IosPlist wants both usage strings; RECORD_AUDIO and its feature in the manifests.
+  Choices: a permission found gone or hardware missing before the first sample leaves the switch off, after one halts;
+  Android's bound is per switching on, the iPhone's per entry to the screen (both uncredited); all-zero content is
+  allowed (a covered lens, a muted microphone), a wrong size is not.
+  Proof (local): ffi 18, 29 passed; gate selftest 1983 passed (before the last three fixtures; the push reruns it);
+  --selftest-apk 89, --selftest-ios-app 38, android-emulator.sh 67. Android: core-ffi 36, screens 235, app 11 passed per
+  flavour, link check 0 missing, --apk clean on both; on kc36 and kc34 ExtraRefusedTest (each prompt denied twice,
+  USER_FIXED after the second, a third press asks no more, the commitment reached), PhoneMotionTest, ScanRefusedTest OK.
+  iPhone: KeepCryptTests 159 passed on both flavours; on the simulator the refused microphone, the refused camera and the
+  mixed journey UI tests passed; --ios-app clean.
+  NOT DONE: a real frame or sound on any phone (the emulator and simulator have none), both running at once, the
+  indicators, interruptions on a device.
+- Found, not of M8: scripts/android-local.sh --selftest (not in CI) fails 3 cases, its adb stub having no `am kill` or
+  `pidof` since M7's KillTest; its run lists lacked RecordingTest too, added here with ExtraRefusedTest.
+
 ### Needed from the owner before each stage (Stage A needs nothing)
 1. Approval of this plan and of M7's gate (merge of PR bitwilll/keepcrypt#12).
 2. Hardware for B to D: an Infinite Noise TRNG and a USB hub, the Pi camera, an I2S microphone, an I2C IMU; which

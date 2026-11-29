@@ -56,6 +56,21 @@ enum StartTexts {
     static let deviceEntropyNote =
         "Tap the screen and move the phone if you like: your touches and its motion are mixed in, though the seed's safety never rests on them. The phone's own random source is read when you continue."
 
+    static let extrasNote =
+        "Two extras, off by default. They add no credit, and nothing they take is shown, saved or sent."
+    static let cameraLabel = "Use the camera"
+    static let cameraOff = "Cover the camera lens, then switch this on: up to \(cameraFrames) frames are mixed in."
+    static let cameraOn = "Cover the camera lens. Its frames are being mixed in."
+    static let cameraMixed = "The camera's frames are mixed in. It has stopped."
+    static let cameraRefused = "The phone did not allow the camera. The ceremony goes on without it."
+    static let cameraMissing = "This phone has no camera the app can use. The ceremony goes on without it."
+    static let microphoneLabel = "Use the microphone"
+    static let microphoneOff = "Switched on, 2 seconds of sound are mixed in."
+    static let microphoneOn = "The sound is being mixed in."
+    static let microphoneMixed = "2 seconds of sound are mixed in. The microphone has stopped."
+    static let microphoneRefused = "The phone did not allow the microphone. The ceremony goes on without it."
+    static let microphoneMissing = "This phone has no microphone the app can use. The ceremony goes on without it."
+
     static let commitmentNote = "Only verification runs need to write it down."
 
     static let picked = "Picked"
@@ -67,6 +82,31 @@ enum StartTexts {
     static let diceHow = "Roll a die, tap its face, then Confirm. Earlier rolls are never shown."
     /// The dice-only line (the Pi's): no device leg, E = SHA-256(R), as Coldcard.
     static let diceOnly = "No device randomness is mixed in: the seed is SHA-256 of your rolls, as on a Coldcard."
+}
+
+/// A switch's text: its label and its state (Android's switchText).
+func switchText(_ label: String, _ on: Bool) -> String { label + (on ? ": on" : ": off") }
+
+/// The line under the camera's switch: what it does, or why it is off (Android's extraLine).
+func cameraLine(_ shown: ExtraSwitch) -> String {
+    switch shown {
+    case .off, .asking: return StartTexts.cameraOff
+    case .on: return StartTexts.cameraOn
+    case .mixed: return StartTexts.cameraMixed
+    case .refused: return StartTexts.cameraRefused
+    case .missing: return StartTexts.cameraMissing
+    }
+}
+
+/// The line under the microphone's switch, the same.
+func microphoneLine(_ shown: ExtraSwitch) -> String {
+    switch shown {
+    case .off, .asking: return StartTexts.microphoneOff
+    case .on: return StartTexts.microphoneOn
+    case .mixed: return StartTexts.microphoneMixed
+    case .refused: return StartTexts.microphoneRefused
+    case .missing: return StartTexts.microphoneMissing
+    }
 }
 
 /// The texts every screen may show over or around itself (Android's Screens.kt and Kit.kt).

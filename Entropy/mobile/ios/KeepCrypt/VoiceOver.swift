@@ -46,5 +46,5 @@ let liveLineIds: Set<String> = androidLiveLineIds.union(["network_state"])
 /// Android's live lines, by tag.
 let androidLiveLineIds: Set<String> = [
     "scan_line", "code_refused", "wrong_confirm", "save_failure", "entry_refusal", "keys_page", "file_refusal",
-    "dice_count", "dice_minimum", "dice_cap", "more_below",
+    "dice_count", "dice_minimum", "dice_cap", "more_below", "extra_camera_line", "extra_microphone_line",
 ]

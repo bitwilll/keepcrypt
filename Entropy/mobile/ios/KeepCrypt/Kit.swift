@@ -325,6 +325,32 @@ struct KitButton: View {
     }
 }
 
+/// A switch (Android's KitSwitch): a button's frame, its text the label and the state ("Use the camera: off");
+/// VoiceOver is told the label, the state as its value, and the switch's trait. What a press does is the
+/// model's, so action hands on no state.
+struct KitSwitch: View {
+    let label: String
+    let id: String
+    let on: Bool
+    var enabled = true
+    let action: () -> Void
+
+    init(_ label: String, id: String, on: Bool, enabled: Bool = true, action: @escaping () -> Void) {
+        self.label = label
+        self.id = id
+        self.on = on
+        self.enabled = enabled
+        self.action = action
+    }
+
+    var body: some View {
+        KitButton(switchText(label, on), id: id, enabled: enabled, action: action)
+            .accessibilityLabel(label)
+            .accessibilityValue(on ? "on" : "off")
+            .accessibilityAddTraits(.isToggle)
+    }
+}
+
 /// The notice line above a screen: why the last session was wiped, black on the warning yellow. Its type
 /// follows the user's text size, as Android's 16 sp (lead decision M6-26).
 struct NoticeBar: View {

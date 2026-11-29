@@ -1326,7 +1326,7 @@ directory API, rppal or nix outside device/, any I2C bus but bus 1 in device/lin
 process, a thread or BufReader; and a tracked file (git ls-files) under mobile/**/build/,
 mobile/**/.gradle/ or mobile/**/.konan/, or a submodule under mobile/. Under mobile/android, by
 scope (the test source sets, :capture-control, the rest): logging and runtime-built messages,
-fail-open Kotlin and catches outside the four allowed, dialogs, popups and other windows, text
+fail-open Kotlin and catches outside the five allowed, dialogs, popups and other windows, text
 fields and activities but SecureActivity, storage, intents, the camera, sensors and system settings
 outside their files, SDKs, other repositories, local build inputs and the bootstrap's switches in
 build files (and android-gradle.sh), strict locking missing from the root build file, and the
@@ -2208,6 +2208,11 @@ kt_catch_ioexception() {
 kt_catch_camera() {
   kt_catch_allowing "$1" CameraAccessException android.hardware.camera2.CameraAccessException \
     ReaderException com.google.zxing.ReaderException
+}
+# The camera extra's one catch (M8 E1): CameraAccessException, which ends its run as failed, and a
+# failed run halts the session (the model's extraEnded). It decodes nothing, so no ReaderException.
+kt_catch_frames() {
+  kt_catch_allowing "$1" CameraAccessException android.hardware.camera2.CameraAccessException
 }
 
 # KtFailOpen's names, where the catch list applies (outside the test source sets): it allows KcHalt,
@@ -4573,6 +4578,7 @@ EOF
             "$kt_screens/CeremonyModel.kt") report KtFailOpen kt_catch_kchalt "$rel" ;;
             "$kt_app/files/Documents.kt") report KtFailOpen kt_catch_ioexception "$rel" ;;
             "$kt_app/camera/GoAheadScanner.kt") report KtFailOpen kt_catch_camera "$rel" ;;
+            "$kt_app/extras/CameraSource.kt") report KtFailOpen kt_catch_frames "$rel" ;;
             *) report KtFailOpen kt_catch "$rel" ;;
           esac
           report KtFailOpen kt_alias "$rel"

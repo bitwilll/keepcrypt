@@ -1,5 +1,6 @@
 package com.keepcrypt.entropy
 
+import android.Manifest
 import android.os.Bundle
 import android.os.Process
 import android.os.SystemClock
@@ -16,6 +17,8 @@ import androidx.lifecycle.lifecycleScope
 import com.keepcrypt.entropy.camera.GoAheadScanner
 import com.keepcrypt.entropy.files.Documents
 import com.keepcrypt.entropy.screens.CeremonyModel
+import com.keepcrypt.entropy.screens.ExtraPermissions
+import com.keepcrypt.entropy.screens.PhoneExtra
 import com.keepcrypt.entropy.screens.PressGuard
 import com.keepcrypt.entropy.screens.Screen
 import com.keepcrypt.entropy.screens.Screens
@@ -33,8 +36,9 @@ import kotlinx.coroutines.launch
  * nothing, so Back never leaves a ceremony or the app). Go offline's button opens the airplane-mode
  * settings through AirplaneModeSettings. The scan screen's scanner is GoAheadScanner, whose CAMERA
  * prompt is registered here, in onCreate, before the activity starts, as the activity-result API
- * requires: the one launcher the gate allows (KtIntent), written whole on one line, beside the one
- * import line of its contracts' class that the gate allows; leaving the app stops a scan at once
+ * requires: a launcher of the one kind the gate allows (KtIntent), written whole on one line, beside the one
+ * import line of its contracts' class that the gate allows; Device entropy's two switched extras have one each
+ * (extraPermissions), whose answers go to the model; leaving the app stops a scan at once
  * (group 16). The backup's, Check a backup's and Load registry snapshot's document pickers are Documents
  * (files/Documents.kt, group 18), made here in onCreate too, whose constructor registers their three
  * launchers there, where the gate allows the document contracts; their answers go to the model. While the model holds
@@ -97,6 +101,7 @@ class MainActivity : SecureActivity() {
         val airplaneSettings = AirplaneModeSettings(this)
         scanner = GoAheadScanner(this)
         scanner.permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { scanner.answered(it) }
+        val extras = extraPermissions()
         val documents = Documents(this, model::backupPlaced, model::backupPicked, model::snapshotPicked)
         lifecycleScope.launch { model.held.collect { window.decorView.keepScreenOn = it } }
         setContent {
@@ -106,11 +111,27 @@ class MainActivity : SecureActivity() {
                     airplaneSettings,
                     scanner,
                     documents,
+                    extras,
                     onClose = this@MainActivity::closeApp,
                     onShown = { shownScreen = it },
                     guard = pressGuard,
                     uptimeMillis = SystemClock::uptimeMillis,
                 )
+            }
+        }
+    }
+
+    /**
+     * Device entropy's two permission prompts (M8 Stage E1), registered in onCreate as the scanner's is, each on one
+     * line as the gate's KtIntent reads it; each answer goes to the model, which shows no prompt but for a switch.
+     */
+    private fun extraPermissions(): ExtraPermissions {
+        val camera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { model.extraAnswered(PhoneExtra.PhoneCamera, it) }
+        val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { model.extraAnswered(PhoneExtra.PhoneMicrophone, it) }
+        return ExtraPermissions { kind ->
+            when (kind) {
+                PhoneExtra.PhoneCamera -> camera.launch(Manifest.permission.CAMERA)
+                PhoneExtra.PhoneMicrophone -> microphone.launch(Manifest.permission.RECORD_AUDIO)
             }
         }
     }

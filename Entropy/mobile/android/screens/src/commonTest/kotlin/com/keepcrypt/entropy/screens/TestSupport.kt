@@ -23,7 +23,7 @@ import kotlinx.coroutines.Runnable
 // Test support for :screens' common tests (tasks/todo.md, M5 groups 14-16). The model's tests run it on
 // the test's own thread: its main scope is unconfined, so a long call's reply is handled at once (or a
 // HeldMain's, which can keep it), and its worker holds each long call until the test runs it, so the
-// test can act while "Working..." shows. The clock, the offline monitor and the motion source are fakes the test moves; the UTC date is
+// test can act while "Working..." shows. The clock, the offline monitor, the motion source and the switched extras' sources are fakes the test moves; the UTC date is
 // vectors/kcr.json's. The tests that reach the slot do so through Core over the host library, one test
 // class per JVM (screens/build.gradle.kts), since a halt latches the process's slot for good.
 
@@ -171,6 +171,56 @@ internal class FakeMotion : MotionSource {
     }
 }
 
+/**
+ * A switched extra's source the test drives: it counts its starts and stops and keeps the last start's two
+ * receivers, for a sample or an end that comes after its stop. atStop, where set, runs at each stop of a
+ * run, before the stop returns.
+ */
+internal class FakeExtra : ExtraSource {
+    var allowed = true
+    var starts = 0
+    var stops = 0
+    var running = false
+    var atStop: () -> Unit = {}
+    private var report: (ByteArray) -> Unit = {}
+    private var ended: (ExtraStop) -> Unit = {}
+
+    override fun allowed(): Boolean = allowed
+
+    override fun start(report: (sample: ByteArray) -> Unit, stopped: (why: ExtraStop) -> Unit) {
+        starts += 1
+        running = true
+        this.report = report
+        ended = stopped
+    }
+
+    override fun stop() {
+        stops += 1
+        if (running) atStop()
+        running = false
+    }
+
+    /** A sample for the last start's receiver, running or (late) stopped; the array, which the model owns and zeroes. */
+    fun sample(size: Int): ByteArray = ByteArray(size) { 7 }.also { report(it) }
+
+    /** The last start's end, running or (late) stopped. */
+    fun end(why: ExtraStop) {
+        ended(why)
+    }
+
+    /** The receivers of the last start, kept past the next one: a sample of an earlier run. */
+    fun receiver(): (ByteArray) -> Unit = report
+}
+
+/** The permission prompts: each ask is kept, and the test answers through the model. */
+internal class FakePermissions : ExtraPermissions {
+    val asked = ArrayList<PhoneExtra>()
+
+    override fun ask(kind: PhoneExtra) {
+        asked.add(kind)
+    }
+}
+
 /** A model over fakes, and the fakes; scope is the model's main scope (unconfined, unless a test gives its own: one it cancels, or a HeldMain's). */
 internal class Rig(scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined)) {
     val clock = FakeClock()
@@ -178,7 +228,10 @@ internal class Rig(scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined
     val worker = HeldWorker()
     val offline = FakeOffline()
     val motion = FakeMotion()
-    val model = CeremonyModel(scope, worker, clock, date, offline, motion, testRegistry = true)
+    val phoneCamera = FakeExtra()
+    val phoneMicrophone = FakeExtra()
+    val permissions = FakePermissions()
+    val model = CeremonyModel(scope, worker, clock, date, offline, motion, phoneCamera, phoneMicrophone, testRegistry = true)
 
     val screen: Screen get() = model.state.value.screen
 
@@ -253,6 +306,20 @@ internal class Rig(scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined
         model.chooseLength(words)
         worker.run()
         return this
+    }
+
+    /** The fake source of kind. */
+    fun extra(kind: PhoneExtra): FakeExtra = when (kind) {
+        PhoneExtra.PhoneCamera -> phoneCamera
+        PhoneExtra.PhoneMicrophone -> phoneMicrophone
+    }
+
+    /** Where kind's switch stands. */
+    fun extraState(kind: PhoneExtra): ExtraState = model.state.value.extra(kind)
+
+    /** kind's switch on Device entropy pressed. */
+    fun switch(kind: PhoneExtra) {
+        model.switchExtra(kind, permissions)
     }
 
     /**

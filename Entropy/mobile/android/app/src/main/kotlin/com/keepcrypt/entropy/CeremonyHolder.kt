@@ -3,6 +3,8 @@ package com.keepcrypt.entropy
 import android.app.Application
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
+import com.keepcrypt.entropy.extras.PhoneCamera
+import com.keepcrypt.entropy.extras.PhoneMicrophone
 import com.keepcrypt.entropy.screens.CeremonyModel
 import com.keepcrypt.entropy.screens.MonotonicClock
 import com.keepcrypt.entropy.screens.OfflineMonitor
@@ -23,7 +25,8 @@ import kotlinx.coroutines.launch
  * ends (lead decision M5-20): the main thread's scope, Dispatchers.Default for long calls,
  * SystemClock.elapsedRealtime() for every timer, today's UTC date for a snapshot's freshness,
  * secure-ui's offline monitor, the phone's motion (PhoneMotion, the accelerometer and gyroscope for
- * Device entropy) and the flavour's testRegistry flag; and it runs the model's timers in that scope.
+ * Device entropy), its camera and microphone (PhoneCamera and PhoneMicrophone, Device entropy's two
+ * switched extras) and the flavour's testRegistry flag; and it runs the model's timers in that scope.
  */
 class CeremonyHolder(application: Application) : AndroidViewModel(application) {
     private val scope = CoroutineScope(Job() + Dispatchers.Main.immediate)
@@ -35,6 +38,8 @@ class CeremonyHolder(application: Application) : AndroidViewModel(application) {
         UtcToday,
         Offline(SystemOffline(application)),
         PhoneMotion(application),
+        PhoneCamera(application),
+        PhoneMicrophone(application),
         TEST_REGISTRY,
     )
 

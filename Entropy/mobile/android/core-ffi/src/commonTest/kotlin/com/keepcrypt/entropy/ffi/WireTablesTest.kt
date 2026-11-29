@@ -8,6 +8,7 @@ import kotlin.test.assertSame
  * Wire.kt's copies of wire.rs's tables (tasks/todo.md, M5 group 9: "The status code table is pinned by
  * a Rust test and Kotlin's copy by a JVM test"), pinned against keepcrypt-ffi's own source,
  * ffi/src/wire.rs: the four status bytes, the op table (every pub const ...: u32, in order), the
+ * extras' sources against its extra_source, the
  * refusal codes against its PINNED table and the halt codes against its PINNED_HALTS (M5 commit U3a),
  * name for name, code for code and in order, so a code changed, swapped, added or dropped on either
  * side fails here before it reaches a phone.
@@ -77,6 +78,15 @@ class WireTablesTest {
         assertEquals(rust, kotlin)
         assertEquals((1..38).toList(), kotlin.map { it.second })
         assertEquals(0, kotlin.count { it.second == Wire.HALT }, "HALT is no op of the table")
+    }
+
+    @Test
+    fun theExtrasAreWireRsSources() {
+        val rust = Regex("^ {8}(\\d+) => Ok\\(ExtraSource::([A-Za-z]+)\\),$", RegexOption.MULTILINE).findAll(wire)
+            .map { it.groupValues[2] to it.groupValues[1].toInt() }.toList()
+        val kotlin = Extra.entries.map { it.name.removePrefix("Phone") to it.byte.toInt() }
+        assertEquals(listOf("InputTiming" to 1, "Motion" to 2, "Camera" to 3, "Microphone" to 4), kotlin)
+        assertEquals(rust, kotlin)
     }
 
     /** A refusal's name as wire.rs's PINNED table writes it: core's error path. */

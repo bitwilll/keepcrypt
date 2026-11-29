@@ -28,8 +28,11 @@ enum class Words(internal val byte: Byte) { Twelve(12), TwentyFour(24) }
 /** New seed (dice with the device's own entropy) or Dice-only seed. */
 enum class Mode(internal val byte: Byte) { Mixed(1), DiceOnly(2) }
 
-/** The uncredited extras a phone gives while collecting (MA:139-140). */
-enum class Extra(internal val byte: Byte) { InputTiming(1), Motion(2) }
+/**
+ * The uncredited extras a phone gives while collecting (docs/mobile-apps.md, "Entropy sources on
+ * phones"); the camera's frames and the microphone's sound only when switched on (M8 E1).
+ */
+enum class Extra(internal val byte: Byte) { InputTiming(1), Motion(2), PhoneCamera(3), PhoneMicrophone(4) }
 
 /** The device leg's credit, in bits: what it has, and what the commitment needs. */
 class DeviceProgress internal constructor(val creditedBits: Int, val requiredBits: Int)
