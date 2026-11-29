@@ -20,7 +20,6 @@ import androidx.test.uiautomator.Until
 import com.keepcrypt.entropy.Capture.KNOWN_MIN
 import com.keepcrypt.entropy.Capture.KNOWN_MIN_RECENTS
 import com.keepcrypt.entropy.Capture.PERMISSION_PROMPT
-import com.keepcrypt.entropy.Capture.PROMPT_DENY
 import com.keepcrypt.entropy.Capture.SETTLE_MS
 import com.keepcrypt.entropy.Capture.display
 import com.keepcrypt.entropy.Capture.finish
@@ -483,7 +482,7 @@ class CaptureTest {
         assertFalse("CAMERA is granted before the scan screen", before.granted)
         assertFalse("a permission prompt is up before the scan screen", device.hasObject(PERMISSION_PROMPT))
         onMain { activity.model.scanQr() }
-        val deny = device.wait(Until.findObject(PROMPT_DENY), 10_000)
+        val deny = Capture.promptDeny(device)
             ?: throw AssertionError("no camera prompt (the permission controller's Don't allow) when the scan screen opened")
         pass(
             "the camera prompt showed as the scan screen opened and on no screen before it; CAMERA requested and not " +
