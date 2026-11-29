@@ -21,7 +21,7 @@ internal const val VECTOR_DAY = 20260301
 /** A day in M5, when those fixtures read Stale (tasks/todo.md, M5 group 11). */
 internal const val M5_DAY = 20261017
 
-/** The registry's address in every QR's text (core's seal module). */
+/** The registry's origin in every QR's text until M9 (core's seal module). */
 internal const val ORIGIN = "https://nocash.org/keepcryptdb"
 
 /** A JSON value as vectorgen.py writes vectors/ (ASCII with \u escapes); objects keep their order. */

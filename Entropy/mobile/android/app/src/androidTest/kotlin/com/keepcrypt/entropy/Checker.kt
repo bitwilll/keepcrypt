@@ -19,7 +19,7 @@ import org.junit.Assert.assertEquals
  * first 40 bits in Crockford base32, 8 symbols.
  */
 internal object Checker {
-    /** The registry's address in every QR's text (core's seal module; QrRoundTripTest's). */
+    /** The registry's origin in every QR's text until M9 (core's seal module; QrRoundTripTest's). */
     const val ORIGIN = "https://nocash.org/keepcryptdb"
 
     /** The check request's text: T as 64 and the nonce as 16 lower-case hex digits. */

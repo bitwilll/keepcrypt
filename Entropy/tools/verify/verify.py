@@ -105,8 +105,8 @@ OKABE_ITO = ("#000000", "#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "
 TAG_SEAL = b"KCE/v1/seal"
 TAG_SEAL_TAG = b"KCE/v1/seal-tag"
 TAG_GO = b"KCE/v1/go"
-# The registry origin in every URL a QR carries, as core's REGISTRY_ORIGIN (core/src/seal.rs):
-# the owner's, 2026-11-29 (tasks/todo.md, M9 R9; the paths are Q6d's).
+# The registry origin in every URL a QR carries, as core's REGISTRY_ORIGIN (core/src/seal.rs): a
+# placeholder until M9 (tasks/todo.md, "Later"; the paths are Q6d's).
 REGISTRY_ORIGIN = "https://nocash.org/keepcryptdb"
 
 # Check 6 and vectors/keepcrypt.json: C, E and the dice quota (tasks/todo.md, M1 group 3; CLAUDE.md

@@ -35,8 +35,8 @@ use std::rc::Rc;
 
 use keepcrypt_core::{
     BackupError, Bip39Passphrase, CoreError, HealthFailure, HealthStage, HealthTest, Mode,
-    Platform, ReadbackResult, SeedLength, Session, SnapshotError, TypedBackupPassphrase,
-    decrypt_backup, registry_key_is_test,
+    Platform, ReadbackResult, SeedLength, Session, TypedBackupPassphrase, decrypt_backup,
+    registry_key_is_test,
 };
 use keepcrypt_pi::hal::{HalError, Zeroizing};
 use keepcrypt_pi::input::Key;
@@ -60,7 +60,7 @@ const SESSION_BYTES: usize = 1_536;
 const QUOTA_SECONDS: u64 = 3;
 /// Long enough for usb-insert to look for the stick once more (every 100 ms).
 const STICK_SECONDS: u64 = 1;
-/// The registry's address, in the QR URLs.
+/// The registry origin of the QR URLs until M9.
 const ORIGIN: &str = "https://nocash.org/keepcryptdb";
 /// The BIP39 passphrase `dice_24_code` types: letters of both cases, a digit and a sign, on all
 /// three pages of the ASCII grid.
@@ -964,8 +964,8 @@ fn mixed_12_restarts() -> Scenario {
 }
 
 /// The duplicate-seed drill, a vector run (Q26, Q33 (a); matrix "Duplicate-seed drill"). In the
-/// release configuration the pinned key is the production one, which did not sign the snapshot, so it
-/// is refused, and the drill ends there. With the test key: a tampered snapshot is
+/// release configuration the build pins no registry key, so the snapshot is refused with
+/// `NoRegistryKey`'s text, and the drill ends there. With the test key: a tampered snapshot is
 /// refused and `with-dice-50` loads; it catches `coldcard-50` before any word is shown; the
 /// restart needs 99 rolls, through a Cannot check after No on the date; then `coldcard-99` passes
 /// as of the snapshot's date, its words equal kcr.json's and read back, the exports are skipped
@@ -985,8 +985,8 @@ fn drill_12(config: Config) -> Scenario {
                     Expect(ScreenId::Wait),
                     Expect(ScreenId::SnapshotFailed),
                     latest_shows(
-                        "a release build refuses a snapshot its key did not sign",
-                        CoreError::Snapshot(SnapshotError::BadSignature).to_string(),
+                        "a release build refuses every snapshot: no registry key",
+                        CoreError::NoRegistryKey.to_string(),
                     ),
                     key(Key::Press),
                     Expect(ScreenId::Home),
@@ -1899,7 +1899,7 @@ fn wipes_clear_the_stage() -> Scenario {
 /// registered.
 fn check_backup(config: Config) -> Scenario {
     let key_state = match config {
-        Config::Release => "Registry key: the production key",
+        Config::Release => "Registry key: none pinned in this build",
         Config::Registry => "Registry key: the TEST key",
     };
     let (abandon, abandon_passphrase) = age_file("abandon-12");

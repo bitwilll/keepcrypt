@@ -21647,12 +21647,11 @@ vercel". So Vercel, checking only; the site keeps its sentence that the host han
 registration stays closed; pushes to branches other than main build nothing (ignoreCommand, tested).
 Vercel as it stands (the owner's earlier words): project nocash linked to bitwilll/keepcrypt, Root Directory nocash,
 Node 24, nocash.org added; its one deployment is bitwilll/nocash's initial commit (LICENSE, README).
-- The production key's public half (the owner, 2026-11-29): 0d39eab2548ce1245c400096e802e598930484234c6945cdb8fa3cba8eb99f45,
-  checked here: canonical, on the curve, prime order, not weak, not the test key. Pinned in core's release builds
-  (registry_key.rs); what the test key signed is refused for its signature (core/tests/kcr_release.rs, ffi, the simulator,
-  the phones' tests). About on all three says "Registry key: the production key". Proof (local): workspace tests 30
-  groups, clippy both ways; Android 36, 235, 11 a flavour, CheckTest, DeviceChangeTest, JourneyTest and FlowTest on kc36;
-  iPhone 159 on both flavours.
+- The production key (2026-11-29): not yet. Two public halves came from the owner, 0d39eab2... and 7c2b483d...; both were
+  made on an online Mac (the owner: "yes made on. mac"), so neither is used: the spec keeps the key offline, and a copied key
+  would sign lists every user's app trusts. The first was pinned in 4cc05efc, 4b3ab570 and 272e8abb, never pushed, and
+  reverted whole; the reverts of the reverts, with a new key's 32 bytes, pin the third. Until then a release build pins no
+  key and refuses every list and proof (NoRegistryKey), and the site carries no key and no list.
 - R6 (part): registry/drill/drill.mjs, "drill: 34 checks passed": the real server, signer and page modules and
   keepcrypt-core's own sessions: a duplicate stopped by a loaded snapshot, the website (both ways of checking) and the offline
   checker, the next ceremony at 99 rolls; a clear seed revealed by the snapshot, the code and the QR, online and from the
@@ -21662,8 +21661,8 @@ Node 24, nocash.org added; its one deployment is bitwilll/nocash's initial commi
   rebuilds byte for byte (its vectors test), not from this server's file.
 - The first list, number 1, 2026-11-29, no entry, and its checkpoint: exported by kcr-server, given to the owner to sign
   offline with OpenSSL (rehearsed with a throwaway key: the same bytes as kcr-signer's).
-Owed by the owner: the two signatures of the first list; a server, if registration is to open. Until
-the key, release builds pin no key and fail closed.
+Owed by the owner: a key made and kept on a computer never online, its public half, then the two signatures of the first
+list; a server, if registration is to open.
 
 ## M5b (part): Snake on both phones, and more Android screens
 

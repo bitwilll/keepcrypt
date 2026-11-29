@@ -38,7 +38,7 @@ import com.keepcrypt.entropy.screens.CODE_REFUSED
 import com.keepcrypt.entropy.screens.CROCKFORD_COLUMNS
 import com.keepcrypt.entropy.screens.CROCKFORD_KEYS
 import com.keepcrypt.entropy.screens.QR_SIDE_DP
-import com.keepcrypt.entropy.screens.SNAPSHOT_REJECTED
+import com.keepcrypt.entropy.screens.SNAPSHOT_NO_REGISTRY_KEY
 import com.keepcrypt.entropy.screens.Screen
 import com.keepcrypt.entropy.screens.screenId
 import org.junit.Assert.assertEquals
@@ -65,9 +65,9 @@ import org.junit.runner.RunWith
  * and nonce, typed on the pad, passes the check; the pad's 32 keys keep their labels (lead decision
  * M5-46: a Public pad), and the result's Show words leads through the privacy gate to the first insert
  * (group 17; the words themselves are FlowTest's). Home's Load registry snapshot (group 18): the shipping
- * app pins the production registry key, which did not sign vectors/kcr.json's with-dice-50: picked from
- * Downloads through the system's picker, it is refused for its signature, nothing loaded, and Back returns
- * Home, which names none (SnapshotDrillTest loads it in the test-registry app).
+ * app trusts no registry key yet, so vectors/kcr.json's with-dice-50, picked from Downloads through the
+ * system's picker, is refused with that line, nothing loaded, and Back returns Home, which names none
+ * (SnapshotDrillTest loads it in the test-registry app).
  */
 @RunWith(AndroidJUnit4::class)
 class CheckTest {
@@ -247,7 +247,7 @@ class CheckTest {
     }
 
     @Test
-    fun aSnapshotTheTestKeySignedPickedOnHomeIsRefusedForItsSignatureInTheShippingApp() {
+    fun aSnapshotPickedOnHomeIsRefusedInTheShippingAppWhichTrustsNoRegistryKeyYet() {
         Capture.whileOffline {
             Picker.putInDownloads(Checker.WITH_DICE_50_FILE, Checker.bytes(Checker.WITH_DICE_50_KCR))
             try {
@@ -257,15 +257,15 @@ class CheckTest {
                 Picker.pick(Checker.WITH_DICE_50_FILE)
                 on(activity, Screen.Snapshot, START_SECONDS)
                 awaitText("snapshot_result", "Snapshot not loaded")
-                awaitText("snapshot_refusal", SNAPSHOT_REJECTED + "bad signature")
-                assertEquals(Refusal.BadSignature, onMain { activity.model.state.value.snapshotRefusal })
+                awaitText("snapshot_refusal", SNAPSHOT_NO_REGISTRY_KEY)
+                assertEquals(Refusal.NoRegistryKey, onMain { activity.model.state.value.snapshotRefusal })
                 assertNull("the shipping app loaded a snapshot", onMain { activity.model.state.value.loaded })
                 device.pressBack()
                 on(activity, Screen.Home)
                 awaitText("home_snapshot", "No registry snapshot loaded")
                 pass(
                     "Load registry snapshot in the shipping app: with-dice-50.kcr picked from Downloads through DocumentsUI, " +
-                        "refused: \"" + SNAPSHOT_REJECTED + "bad signature\"; nothing loaded; Back: Home, no snapshot named",
+                        "refused: \"" + SNAPSHOT_NO_REGISTRY_KEY + "\"; nothing loaded; Back: Home, no snapshot named",
                 )
                 finish(activity)
             } finally {

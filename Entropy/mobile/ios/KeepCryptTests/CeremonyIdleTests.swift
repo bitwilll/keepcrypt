@@ -140,7 +140,7 @@ final class CeremonyIdleTests: XCTestCase {
     }
 
     /// IdleTest.kt's aLoadedSnapshotSurvivesTheIdleWipe (the test-registry build, whose key verifies
-    /// the snapshot; the shipping build refuses it, BadSignature, which the walk's step shows).
+    /// the snapshot; the shipping build refuses it, NoRegistryKey, which the walk's step shows).
     func testALoadedSnapshotSurvivesTheIdleWipe() throws {
         #if KC_WITH_TEST_REGISTRY
         let rig = Walk.to(.snapshot)
@@ -161,7 +161,7 @@ final class CeremonyIdleTests: XCTestCase {
         XCTAssertNotNil(rig.model.state.registry, "the collision was found by the snapshot")
         #else
         let rig = Walk.to(.snapshot)
-        XCTAssertEqual(rig.model.state.snapshotRefusal, .badSignature, "the key the shipping build pins did not sign it")
+        XCTAssertEqual(rig.model.state.snapshotRefusal, .noRegistryKey, "the shipping build trusts no registry key")
         XCTAssertNil(rig.model.state.loaded)
         #endif
     }

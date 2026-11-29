@@ -230,3 +230,13 @@ scripts that read the changed one (grep for its name and its markers) and run th
   scripts read the changed file.
 - **Rule:** the push checks hold every script CI's lint and gates jobs run; a new CI script step is added to them in the
   same change.
+
+## 2026-11-29: a key pinned before asking where it was made
+
+- **Mistake:** I pinned the first public half the owner sent (4cc05efc) and wrote in the source that its private half was
+  made and kept offline; both were made on an online Mac. My check of the second key ran a script that held the first
+  key's bytes and ignored its argument, so it checked nothing.
+- **Root cause:** a key's mathematics (canonical, prime order) was checked and its origin, the thing that matters, taken
+  from my own instructions; and I read the script's result without reading what it had checked.
+- **Rule:** before a production key is pinned, the owner is asked in words where it was made and where it has been since,
+  and the source says only what was answered. A check prints the input it checked.

@@ -21,8 +21,8 @@
 //! 9. the root recomputed over all 2^20 buckets (`RootMismatch`).
 //!
 //! Steps 2 to 6 are the header checks a KCP1 proof shares (`read_header`). `verify_snapshot` runs
-//! the Ed25519 and Merkle known-answer groups first, then needs the pinned key; a release build pins
-//! the production key.
+//! the Ed25519 and Merkle known-answer groups first, then needs the pinned key: a release build
+//! pins none, so it refuses every file with `NoRegistryKey` before reading a byte.
 
 use core::num::NonZeroU16;
 
@@ -217,7 +217,7 @@ pub(crate) fn verify_with_key(
 }
 
 /// Verifies a signed registry snapshot (`.kcr`) against the key this build pins, after the
-/// Ed25519 and Merkle known-answer groups. A release build pins the production key.
+/// Ed25519 and Merkle known-answer groups. A release build pins no key: `NoRegistryKey`.
 pub fn verify_snapshot(file: &[u8]) -> Result<VerifiedSnapshot, CoreError> {
     verify_snapshot_body(file, None)
 }

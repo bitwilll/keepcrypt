@@ -8,8 +8,8 @@
 // Check a backup, Load registry snapshot and About from Home. "Working..." is Length's start held on the
 // worker; the start-up self-test's screen is First launch's Continue, held likewise. Check a backup opens
 // SavedBackup.shared. Each picker's answer is followed by the app's resume, as on the device. In the
-// shipping build (whose key did not sign it) Load registry snapshot's result is core's refusal,
-// BadSignature: the same screen.
+// shipping build (no registry key) Load registry snapshot's result is core's refusal, NoRegistryKey: the
+// same screen.
 
 import XCTest
 

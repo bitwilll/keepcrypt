@@ -20,7 +20,7 @@ trust-on-first-use item recorded so far, and the questions we want answered.
 | iPhone | `mobile/ios/`: capture-state redaction, the ceremony, backup and document code | The same, on iOS |
 
 Out of scope for this audit: the seal registry server (`registry/`, M9), which no 0.1.0 artifact
-trusts (release builds pin the registry's production key, M9; see question 13).
+trusts (release builds pin no registry key; see question 13).
 
 ## Building and reproducing what you review
 
@@ -150,8 +150,8 @@ Defense promised: user-verifiable dice mode, reproducible builds, signed release
   source-reviewed (todo:1065-1066, :9521).
 - BP:283 requires two approvals for `core/`, `ffi/`, `pi/os/`; the ruleset requires none while there is one
   maintainer (.github/CODEOWNERS:7-10; todo:23621-23622).
-- Release builds pin the production key (M9, core/src/seal/registry_key.rs), so a snapshot or proof it did not sign is
-  refused. The typed go-ahead code stays in a `0.1.0` build: it proves the checker saw T and n, not that it is honest
+- Release builds pin no registry key until M9 (core/src/seal/registry_key.rs:4-5), so the collision check in a
+  `0.1.0` build accepts only a typed go-ahead code, which proves the checker saw T and n, not that it is honest
   (swb:142).
 
 #### Findings
@@ -394,7 +394,7 @@ Grouped by component; `todo:N` is the line where it is recorded. Kept complete r
 - todo:732 qrcodegen 1.8.0's freed `Vec<bool>` keeps QR modules in memory.
 - todo:6782 qrcodegen-no-heap stack temporaries on the residual list.
 - todo:2142-2155 Grep-gate blind spots: discard shapes, obfuscated paths, `RandomState` as PRNG in pi/app, `cfg(not(debug_assertions))` code, cached `target/`.
-- core/src/seal/registry_key.rs Release builds pin the production key (M9); the private half is the owner's, offline.
+- core/src/seal/registry_key.rs:4-5 Release builds pin no registry key until M9; only typed go-ahead codes work (todo:4767, :14113-14114).
 - swb:142 A go-ahead code does not prove the checker is honest.
 - core/src/source.rs:31 / DS:190 hwrng credit and H = 4 are placeholders until lab data (M8).
 
@@ -475,8 +475,8 @@ Grouped by component; `todo:N` is the line where it is recorded. Kept complete r
 11. Android: keepcrypt-jni and jni-sys unsafe code, `:secure-ui`, Documents.kt, the scanner, graphics-path's
     native library, tombstones vs a non-dumpable flag, zram/vendor swap, page locking (todo:14108-14111).
 12. iPhone: the four MA:17 residuals; whether crash reports can carry secret-adjacent memory.
-13. The typed go-ahead code, beside the pinned registry key (core/src/seal/registry_key.rs): is a typed code from an
-    unverified checker acceptable for 0.1.0, now that a snapshot or a go-ahead QR is verified on the device?
+13. The go-ahead code path while release builds pin no registry key (core/src/seal/registry_key.rs:4-5): is a
+    typed code from an unverified checker acceptable for 0.1.0, or should "Check now" be hidden until M9?
 14. RAM remanence on the Pi after power-off (not recorded anywhere; to check).
 15. Single-maintainer review (BP:283 vs .github/CODEOWNERS:7-10): what compensating control the audit expects.
 16. The birthday test's coverage (phone sessions on x86_64 only, no Pi hwrng leg, no reboots): enough for 0.1.0?

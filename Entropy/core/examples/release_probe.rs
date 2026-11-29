@@ -21,13 +21,13 @@ use std::process::ExitCode;
 
 use keepcrypt_core::{
     BackupApp, CoreError, CreatedBy, GoAhead, Mode, Platform, ReadbackResult, SeedLength, Session,
-    SnapshotError, game_random, registry_key_is_test, self_test, verify_snapshot,
+    game_random, registry_key_is_test, self_test, verify_snapshot,
 };
 use sha2::{Digest, Sha256};
 
 /// vectors/kcr.json, snapshots, "empty": the empty snapshot signed by the test registry key (122
-/// bytes: the 58-byte header and its signature). Public test bytes: a release build's key did not sign it
-/// and refuses them for their signature; a `test-registry` build verifies them.
+/// bytes: the 58-byte header and its signature). Public test bytes: a release build pins no key
+/// and refuses them with `NoRegistryKey`; a `test-registry` build verifies them.
 const EMPTY_SNAPSHOT_HEX: &str = concat!(
     "4b43523100010000000000000001013525cd0000000000000000b73ca0379e73400458ebe358b6aeec7a39baa7ddd8e1",
     "f78abe7436de44e4ba9357aa7af0960c2b6b1604a9b92a5cb5e157bf2c9dc84896b030d539a7bf041106253a07e0626b",
@@ -93,11 +93,10 @@ fn run() -> Result<(), u8> {
     let (ready, file) = ready.encrypt_backup(&by).map_err(|_| 18)?;
     ready.verify_backup(file.bytes()).map_err(|_| 18)?;
 
-    // The registry-key path: the production key in a release build, which did not sign this test
-    // snapshot; the test key under test-registry.
+    // The registry-key path: no key in a release build, the test key under test-registry.
     let snapshot = hex(EMPTY_SNAPSHOT_HEX).ok_or(19)?;
     match (registry_key_is_test(), verify_snapshot(&snapshot)) {
-        (false, Err(CoreError::Snapshot(SnapshotError::BadSignature))) => {}
+        (false, Err(CoreError::NoRegistryKey)) => {}
         (true, Ok(verified)) if verified.entry_count() == 0 => {}
         _ => return Err(19),
     }

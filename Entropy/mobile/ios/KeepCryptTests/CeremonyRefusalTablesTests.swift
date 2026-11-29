@@ -7,9 +7,8 @@
 // snapshot, each refusal named on the result, each accepted one loaded with its number, date and count;
 // and the metal read-back: every mirror pair the vector seeds' words reach, and each insert read back with
 // the next insert's word. JVM's tests run in the test-registry build alone; here the shipping build runs
-// them too, where core pins the production key, which signed none of them: one that reaches the signature is
-// refused BadSignature, and one refused before it (a text that is no proof's UR, a snapshot too short or of
-// another magic or version) gives its own refusal. Each test leaves the slot at home.
+// them too, where core trusts no registry key: an accepted proof or snapshot is refused NoRegistryKey, and
+// a refused one gives its own refusal or NoRegistryKey. Each test leaves the slot at home.
 
 import XCTest
 
@@ -40,13 +39,6 @@ final class CeremonyRefusalTablesTests: XCTestCase {
         guard let first = inner.first else { return nil }
         let camel = first.lowercased() + inner.dropFirst()
         return Refusal.allCases.first { String(describing: $0) == camel }
-    }
-
-    /// The refusal this build gives what kcr.json refuses as named (the test key's verdict): in the shipping
-    /// build BadSignature, unless core refuses it before the signature (core/src/seal/snapshot.rs's order).
-    private func expected(_ named: Refusal) -> Refusal {
-        let first = named.group == .ur || [.tooShort, .badMagic, .badVersion].contains(named)
-        return registry || first ? named : .badSignature
     }
 
     /// A fresh Rig on the scan screen of the check of kcr.json's 12-word gate seed named seed, no
@@ -98,11 +90,11 @@ final class CeremonyRefusalTablesTests: XCTestCase {
                     XCTAssertEqual(state.screen, .collision, what)
                 } else {
                     XCTAssertEqual(state.screen, .scan, "\(what): a refused text returns to the scan screen")
-                    if ["clear", "collision"].contains(said) {
-                        XCTAssertEqual(state.scanRefusal, .badSignature, "\(what): the key the shipping build pins did not sign it")
+                    let expected = registry || expect["error"] is String ? refusal(named: said) : Refusal.noRegistryKey
+                    if registry {
+                        XCTAssertEqual(state.scanRefusal, expected, what)
                     } else {
-                        let named = try XCTUnwrap(refusal(named: said), "\(what): \(said) is a Refusal")
-                        XCTAssertEqual(state.scanRefusal, expected(named), what)
+                        XCTAssertTrue(state.scanRefusal == expected || state.scanRefusal == .noRegistryKey, "\(what): its refusal in the shipping build")
                     }
                     XCTAssertTrue(state.checkRequest === request, "\(what): the same check and nonce")
                     XCTAssertTrue(rig.model.held, "\(what): the session stays")
@@ -217,8 +209,13 @@ final class CeremonyRefusalTablesTests: XCTestCase {
             let state = rig.model.state
             XCTAssertEqual(state.screen, .snapshot, what)
             if let error = expect["error"] as? String {
-                let named = try XCTUnwrap(refusal(named: error), "\(what): \(error) is a Refusal")
-                XCTAssertEqual(state.snapshotRefusal, expected(named), what)
+                let want = refusal(named: error)
+                XCTAssertNotNil(want, "\(what): \(error) is a Refusal")
+                if registry {
+                    XCTAssertEqual(state.snapshotRefusal, want, what)
+                } else {
+                    XCTAssertTrue(state.snapshotRefusal == want || state.snapshotRefusal == .noRegistryKey, "\(what): its refusal in the shipping build")
+                }
                 XCTAssertTrue(state.snapshotRefusal.map(isSnapshotRefusal) ?? false, "\(what): a refusal the result names")
             } else if registry {
                 XCTAssertNil(state.snapshotRefusal, "\(what): core accepts it")
@@ -227,7 +224,7 @@ final class CeremonyRefusalTablesTests: XCTestCase {
                 XCTAssertEqual(loaded.date, UInt32(try XCTUnwrap(expect["date"] as? Int)), "\(what): its date")
                 XCTAssertEqual(loaded.count, UInt32(try XCTUnwrap(expect["count"] as? Int)), "\(what): its count")
             } else {
-                XCTAssertEqual(state.snapshotRefusal, .badSignature, "\(what): the key the shipping build pins did not sign it")
+                XCTAssertEqual(state.snapshotRefusal, .noRegistryKey, "\(what): no registry key in the shipping build")
                 XCTAssertNil(state.loaded, what)
             }
             rig.model.snapshotDone()

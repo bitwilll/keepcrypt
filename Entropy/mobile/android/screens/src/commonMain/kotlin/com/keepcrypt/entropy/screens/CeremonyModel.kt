@@ -129,8 +129,8 @@ data class UiState(
     /** The scan screen's scanner stopped without a code (the camera refused, missing or failed): it says why and scans no more. */
     val scanStop: ScanStop? = null,
     /**
-     * Core refused the scanned QR's text (no go-ahead QR, not signed by this build's registry key, another
-     * seal's bucket): the scan screen says so and scans no more, and the check, its nonce and actions stay.
+     * Core refused the scanned QR's text (no registry key in this build, no go-ahead QR, another seal's
+     * bucket): the scan screen says so and scans no more, and the check, its nonce and actions stay.
      */
     val scanRefusal: Refusal? = null,
     /**
@@ -184,7 +184,7 @@ data class UiState(
     val deviceLeg: Secret? = null,
     /** The loaded registry snapshot's header (public), which Home and Load registry snapshot's result name; the model's own, on every screen. */
     val loaded: RegistryHeader? = null,
-    /** Core refused the snapshot picked (a file that does not verify against this build's registry key): the result says so. */
+    /** Core refused the snapshot picked (no registry key in this build, or a file that does not verify): the result says so. */
     val snapshotRefusal: Refusal? = null,
     /** Where Device entropy's two switched extras stand: Off on every screen entered (docs/mobile-apps.md, "The camera and microphone extras"). */
     val phoneCamera: ExtraState = ExtraState.Off,
@@ -311,7 +311,7 @@ data class UiState(
  *   slow provider nor a full-size snapshot, about 72 MiB, holds the main thread). Core verifies it on
  *   the worker (a second long call, which the read's reply starts) against this
  *   build's registry key, and its result (Public) shows its number, date, count and any freshness
- *   warning, or why core refused it (a file that does not verify against it). A verified snapshot
+ *   warning, or why core refused it (the shipping APK trusts no registry key yet). A verified snapshot
  *   is the model's (snapshotLoaded): Check now then runs the check against it on its own, and Home names
  *   it. It outlives sessions and discards, as the slot's does. A discard that lands after core loaded it
  *   but before the worker's second look (lead decision M5-54's window) leaves it in the slot but not
@@ -901,9 +901,9 @@ class CeremonyModel(
      * QR on today's UTC date, a long call behind "Working..." (the proof's known-answer tests, its
      * signature and Merkle path), then judges it: the words are available, or the seed is wiped unseen
      * on a collision, and the result shows the proof's snapshot date, the entries in this seal's bucket
-     * and any freshness warning (lead decision M5-55). A text core refuses (no go-ahead QR, not signed
-     * by this build's registry key, another seal's bucket) returns to the scan screen, which says so and
-     * scans no more; the check, its nonce, "Type go-ahead code" and Back stay.
+     * and any freshness warning (lead decision M5-55). A text core refuses (no registry key in this
+     * build, no go-ahead QR, another seal's bucket) returns to the scan screen, which says so and scans
+     * no more; the check, its nonce, "Type go-ahead code" and Back stay.
      */
     fun onGoAheadText(text: String) {
         if (!pressOn(Screen.Scan)) return
@@ -1492,9 +1492,9 @@ class CeremonyModel(
      * date, the bytes held by the model until the load is over (snapshotFile): its result, a discard, a
      * halt or wipeAll zeroes them, whether or not core's call was made. Verified, the slot holds the
      * snapshot and its header is the model's (snapshotLoaded): the result shows its number, date and count
-     * and any freshness warning, and Check now runs the check against it on its own. Refused (a file
-     * that does not verify against this build's registry key), the result says why, and a snapshot loaded
-     * before stays, in the slot and here.
+     * and any freshness warning, and Check now runs the check against it on its own. Refused (no registry
+     * key in this build, as the shipping APK until M9; a file that does not verify), the result says why,
+     * and a snapshot loaded before stays, in the slot and here.
      */
     fun snapshotPicked(file: PickedFile?) {
         picked(file, Core.SNAPSHOT_SUFFIX, Core.SNAPSHOT_MAX_BYTES, FileRefusal.NotKcr, FileRefusal.SnapshotTooLarge) { bytes ->

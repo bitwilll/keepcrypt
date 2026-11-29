@@ -30,7 +30,7 @@ import com.keepcrypt.entropy.Ui.text
 import com.keepcrypt.entropy.Ui.toHome
 import com.keepcrypt.entropy.Ui.touchMargin
 import com.keepcrypt.entropy.ffi.Refusal
-import com.keepcrypt.entropy.screens.SNAPSHOT_REJECTED
+import com.keepcrypt.entropy.screens.SNAPSHOT_NO_REGISTRY_KEY
 import com.keepcrypt.entropy.screens.Screen
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -138,7 +138,7 @@ class DeviceChangeTest {
      * application's configuration shows both before anything is picked, MainActivity still stopped or paused); then
      * vectors/kcr.json's with-dice-50, put in Downloads by the shell, is picked. The same MainActivity, never destroyed
      * and with no other instance alive, takes the answer and shows the changes: the snapshot's result names the shipping
-     * app's refusal (the key it pins did not sign it, CheckTest's case), so the file reached the model. A change the
+     * app's refusal (it trusts no registry key yet, CheckTest's case), so the file reached the model. A change the
      * manifest did not handle would recreate the stopped activity at its return, with no saved state to bring a
      * pending result back (SecureActivity keeps none). Both settings are put back in a finally.
      */
@@ -165,8 +165,8 @@ class DeviceChangeTest {
                     assertTrue("the picker is up, but MainActivity is $stage", stage == Stage.STOPPED || stage == Stage.PAUSED)
                     Picker.pick(Checker.WITH_DICE_50_FILE)
                     on(activity, Screen.Snapshot, START_SECONDS)
-                    awaitText("snapshot_refusal", SNAPSHOT_REJECTED + "bad signature")
-                    assertTrue("the picker's answer was not the model's", onMain { activity.model.state.value.snapshotRefusal } == Refusal.BadSignature)
+                    awaitText("snapshot_refusal", SNAPSHOT_NO_REGISTRY_KEY)
+                    assertTrue("the picker's answer was not the model's", onMain { activity.model.state.value.snapshotRefusal } == Refusal.NoRegistryKey)
                     assertTrue("the activity was destroyed", onMain { !activity.isDestroyed })
                     val others = onMain {
                         Stage.values().filter { it != Stage.DESTROYED }.sumOf { s ->
@@ -182,7 +182,7 @@ class DeviceChangeTest {
                     pass(
                         "Load registry snapshot's picker ($picker) up while the font scale went to 1.3 and the night mode " +
                             "switched, both reaching the app's process with MainActivity $stage; with-dice-50.kcr picked: the " +
-                            "same MainActivity, never destroyed, took the answer (\"" + SNAPSHOT_REJECTED + "bad signature\") and " +
+                            "same MainActivity, never destroyed, took the answer (\"" + SNAPSHOT_NO_REGISTRY_KEY + "\") and " +
                             "shows both changes; the test " + since(start),
                     )
                     finish(activity)

@@ -20,7 +20,7 @@
 //!   runs the Seal known-answer group first.
 //! - Signed registry evidence: `verify_snapshot` reads a `.kcr` snapshot and `verify_bucket_proof`
 //!   (or `verify_bucket_proof_qr`, from the go-ahead QR) a KCP1 bucket proof, each against the key
-//!   this build pins (`registry_key`), after the Ed25519 and Merkle
+//!   this build pins (`registry_key`; none in release builds until M9), after the Ed25519 and Merkle
 //!   known-answer groups. Both verified types give their date and its freshness.
 //!
 //! Beyond core's reach (tasks/todo.md, M1 group 7, residual): hmac 0.13 builds its keyed state from

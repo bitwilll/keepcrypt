@@ -142,7 +142,7 @@ pub(crate) fn verify_with_key(
 }
 
 /// Verifies KCP1 bytes from a go-ahead QR against the key this build pins, after the Ed25519 and
-/// Merkle known-answer groups. A release build pins the production key.
+/// Merkle known-answer groups. A release build pins no key: `NoRegistryKey`.
 pub fn verify_bucket_proof(proof: &[u8]) -> Result<VerifiedProof, CoreError> {
     verify_bucket_proof_body(proof, None)
 }
