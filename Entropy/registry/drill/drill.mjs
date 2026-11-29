@@ -1,8 +1,8 @@
 // The duplicate-seed drill (docs/build-plan.md, "Duplicate-seed drill"; M9's gate), end to end on one computer:
 // the real server over HTTP, the real signer, the checking page's own modules, and keepcrypt-core's own session as
-// the device (server/examples/drill_device.rs, what the Pi, Android and iPhone apps run). With the test registry key
+// the device (drill/src/main.rs; the same core the Pi, Android and iPhone apps run). With the test registry key
 // and public vector seeds alone. From registry/:
-//   cargo build --locked -p kcr-server -p kcr-signer --bins --examples && node drill/drill.mjs TARGET_DIR/debug
+//   cargo build --locked && node drill/drill.mjs TARGET_DIR/debug
 // Exit 0 and "drill: N checks passed", or the first check that failed.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -44,7 +44,7 @@ function tool(name, ...args) {
 
 /** The device: a child that answers a command with a line. */
 function device(name) {
-  const child = spawn(join(bin, 'examples', 'drill_device'), [seed(name).rolls], { stdio: ['pipe', 'pipe', 'inherit'] });
+  const child = spawn(join(bin, 'drill_device'), [seed(name).rolls], { stdio: ['pipe', 'pipe', 'inherit'] });
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   const line = async () => (await lines.next()).value;
   return { line, tell: (text) => (child.stdin.write(`${text}\n`), line()), end: () => child.kill() };

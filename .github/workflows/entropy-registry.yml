@@ -183,7 +183,7 @@ jobs:
           echo "node $("$newest/bin/node" --version) at $newest"
           [ "$major" -ge 24 ]
           echo "$newest/bin" >> "$GITHUB_PATH"
-      - run: cargo build --locked -p kcr-server -p kcr-signer --bins --examples
+      - run: cargo build --workspace --locked
       - run: node drill/drill.mjs target/debug
 
   build-a:

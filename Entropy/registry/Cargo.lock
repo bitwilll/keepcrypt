@@ -565,6 +565,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "kcr-drill"
+version = "0.1.0"
+dependencies = [
+ "keepcrypt-core",
+]
+
+[[package]]
 name = "kcr-server"
 version = "0.1.0"
 dependencies = [

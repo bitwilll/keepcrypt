@@ -2,7 +2,7 @@
 # crates, so none of them is ever in the device workspace's. Toolchain: ../rust-toolchain.toml.
 [workspace]
 resolver = "3"
-members = ["core", "server", "signer"]
+members = ["core", "server", "signer", "drill"]
 
 [workspace.package]
 version = "0.1.0"
@@ -27,8 +27,8 @@ axum = { version = "=0.8.9", default-features = false, features = ["http1", "tok
 tokio = { version = "=1.53.3", default-features = false, features = ["net", "rt", "signal", "sync", "time"] }
 # SQLite compiled in; no cache (hashlink), no extension loading.
 rusqlite = { version = "=0.41.1", default-features = false, features = ["bundled"] }
-# Tests only. keepcrypt-core's test-registry pins the test registry key, so these tests can check this
-# code with the device's own verifier; it is a dev-dependency and never in a built server or signer.
+# Tests and the drill (drill/, never shipped) only. keepcrypt-core's test-registry pins the test registry key, so they can check this
+# code with the device's own verifier; it is never in a built server or signer.
 keepcrypt-core = { path = "../core", features = ["test-registry"] }
 tower = { version = "=0.5.3", default-features = false, features = ["util"] }
 http-body-util = { version = "=0.1.5", default-features = false }
