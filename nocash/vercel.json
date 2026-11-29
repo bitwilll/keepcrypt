@@ -1,5 +1,5 @@
 {
-  "git": { "deploymentEnabled": false },
+  "ignoreCommand": "[ \"$VERCEL_ENV\" = preview ] && [ -n \"$VERCEL_GIT_COMMIT_REF\" ] && [ \"$VERCEL_GIT_COMMIT_REF\" != main ]",
   "framework": null,
   "installCommand": "",
   "buildCommand": "node build.mjs",

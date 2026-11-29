@@ -21642,6 +21642,9 @@ own, which no setting of ours turns off, and a page there may not say otherwise.
 nocash/vercel.json has git.deploymentEnabled false (a test holds it), so a merge to main deploys nothing. The way that
 keeps the owner's word is a server of the owner's with registry/deploy (no access log, no error log, no forwarded
 header), which also makes registration possible; a server still receives an address to answer it, and keeps none.
+Then, told of both choices and of what Vercel sees (2026-11-29): "yes take nocash.org in vercel. not own server now, user
+vercel". So Vercel, checking only; the site keeps its sentence that the host handles addresses and keeps request logs;
+registration stays closed; pushes to branches other than main build nothing (ignoreCommand, tested).
 Vercel as it stands (the owner's earlier words): project nocash linked to bitwilll/keepcrypt, Root Directory nocash,
 Node 24, nocash.org added; its one deployment is bitwilll/nocash's initial commit (LICENSE, README).
 Owed by the owner: the production key made offline and its public half; a server. Until
