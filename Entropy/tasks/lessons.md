@@ -240,3 +240,12 @@ scripts that read the changed one (grep for its name and its markers) and run th
   from my own instructions; and I read the script's result without reading what it had checked.
 - **Rule:** before a production key is pinned, the owner is asked in words where it was made and where it has been since,
   and the source says only what was answered. A check prints the input it checked.
+
+## 2026-11-29: the iPhone's UI tests kept the old registry address
+
+- **Mistake:** M9 R9 changed the registry's address everywhere but JourneySupport.swift's check-request pattern, and all six
+  iPhone journeys that read the check QR failed in CI (run 46256505909), one cause.
+- **Root cause:** I searched for the address as plain text; the pattern spells it with an escaped dot. The local runs were the
+  unit tests alone, which do not hold it.
+- **Rule:** when a constant changes, search for its parts (here "invalid" beside "registry"), escaped forms too, and run
+  locally at least one test of each kind that reads it, the UI tests included, before the push.
