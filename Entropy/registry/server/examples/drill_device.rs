@@ -40,7 +40,9 @@ fn checking(rolls: &str) -> Result<Session<Checking>, &'static str> {
 
 /// A collision: its report's URL, and the minimum of the ceremony that must follow.
 fn stopped(wiped: &Wiped) -> Result<(), &'static str> {
-    let report = wiped.collision_report().ok_or("a collision report")?;
+    let Some(report) = wiped.collision_report() else {
+        return Err("a collision report");
+    };
     say(&format!("collision report {}", report.url()))?;
     let next = wiped
         .restart(SeedLength::Words12, Mode::DiceOnly)
@@ -54,7 +56,9 @@ fn run() -> Result<(), &'static str> {
         return Err("the drill needs the test registry key");
     }
     self_test().map_err(|_| "self_test")?;
-    let rolls = std::env::args().nth(1).ok_or("ROLLS")?;
+    let Some(rolls) = std::env::args().nth(1) else {
+        return Err("ROLLS");
+    };
     let mut session = checking(&rolls)?;
     say(&format!("check {}", session.check_request().url()))?;
     let mut input = std::io::stdin().lock();
@@ -110,10 +114,10 @@ fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(what) => {
             // A fixed word, never input.
-            if say(&format!("failed {what}")).is_err() {
-                return ExitCode::from(2);
+            match say(&format!("failed {what}")) {
+                Ok(()) => ExitCode::FAILURE,
+                Err(_) => ExitCode::from(2),
             }
-            ExitCode::FAILURE
         }
     }
 }
