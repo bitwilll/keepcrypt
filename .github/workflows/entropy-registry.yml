@@ -159,6 +159,33 @@ jobs:
       - run: node --test 'test/*.test.mjs'
         working-directory: nocash
 
+  drill:
+    # The duplicate-seed drill end to end (registry/drill/drill.mjs): the server over HTTP, the signer, the
+    # page's modules and keepcrypt-core's own sessions, with the test registry key and public vector seeds.
+    name: registry drill (a duplicate seed, end to end)
+    needs: changes
+    if: needs.changes.outputs.entropy == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install
+          rustc --version
+          cargo --version
+      - name: The runner's newest Node (24 or later), first on PATH
+        run: |
+          newest=$(ls -d "$RUNNER_TOOL_CACHE"/node/*/x64 | sort -V | tail -n 1)
+          major=$("$newest/bin/node" -p 'process.versions.node.split(".")[0]')
+          echo "node $("$newest/bin/node" --version) at $newest"
+          [ "$major" -ge 24 ]
+          echo "$newest/bin" >> "$GITHUB_PATH"
+      - run: cargo build --locked -p kcr-server -p kcr-signer --bins --examples
+      - run: node drill/drill.mjs target/debug
+
   build-a:
     # One of two clean release builds of the server and the signer; registry result wants them equal.
     name: registry build (a)
@@ -227,7 +254,7 @@ jobs:
 
   result:
     name: registry result
-    needs: [changes, rust, supply-chain, page, build-a, build-b]
+    needs: [changes, rust, supply-chain, page, drill, build-a, build-b]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -237,7 +264,7 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           RUN: ${{ needs.changes.outputs.entropy }}
-          RESULTS: ${{ needs.rust.result }} ${{ needs.supply-chain.result }} ${{ needs.page.result }} ${{ needs.build-a.result }} ${{ needs.build-b.result }}
+          RESULTS: ${{ needs.rust.result }} ${{ needs.supply-chain.result }} ${{ needs.page.result }} ${{ needs.drill.result }} ${{ needs.build-a.result }} ${{ needs.build-b.result }}
           A: ${{ needs.build-a.outputs.sums }}
           B: ${{ needs.build-b.outputs.sums }}
         run: |
@@ -253,7 +280,7 @@ jobs:
             [ "$r" = "$want" ] || fail "a job is $r, not $want: $RESULTS"
             n=$((n + 1))
           done
-          [ "$n" -eq 5 ] || fail "$n results, not 5"
+          [ "$n" -eq 6 ] || fail "$n results, not 6"
           if [ "$RUN" = true ]; then
             [ -n "$A" ] || fail "build a gave no sums"
             [ "$A" = "$B" ] || fail "the two builds differ: $A / $B"

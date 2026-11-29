@@ -21616,7 +21616,7 @@ Branch m9-registry. Formats: registry/README.md.
       go-ahead code and QR only for a verified no-match; no input box; vectors/kcr.json run against the page's code.
 - [ ] R5 CI: a registry workflow (fmt, clippy, test, deny, audit, vet, page tests), gate rules for registry/, two builds
       of the server equal.
-- [ ] R6 Duplicate-seed drill end to end against the local test registry: snapshot, website and offline checker, for the
+- [ ] R6 (part done, below) Duplicate-seed drill end to end against the local test registry: snapshot, website and offline checker, for the
       Pi (simulator), Android and iPhone builds with the test key; a collision report raises the count.
 - [ ] R7 docs, the user guide, the operator's guide.
 - The owner's words (2026-11-29): the database "can be shared with offline copy as well" (the signed `.kcr` and the log);
@@ -21647,7 +21647,22 @@ vercel". So Vercel, checking only; the site keeps its sentence that the host han
 registration stays closed; pushes to branches other than main build nothing (ignoreCommand, tested).
 Vercel as it stands (the owner's earlier words): project nocash linked to bitwilll/keepcrypt, Root Directory nocash,
 Node 24, nocash.org added; its one deployment is bitwilll/nocash's initial commit (LICENSE, README).
-Owed by the owner: the production key made offline and its public half; a server. Until
+- The production key's public half (the owner, 2026-11-29): 0d39eab2548ce1245c400096e802e598930484234c6945cdb8fa3cba8eb99f45,
+  checked here: canonical, on the curve, prime order, not weak, not the test key. Pinned in core's release builds
+  (registry_key.rs); what the test key signed is refused for its signature (core/tests/kcr_release.rs, ffi, the simulator,
+  the phones' tests). About on all three says "Registry key: the production key". Proof (local): workspace tests 30
+  groups, clippy both ways; Android 36, 235, 11 a flavour, CheckTest, DeviceChangeTest, JourneyTest and FlowTest on kc36;
+  iPhone 159 on both flavours.
+- R6 (part): registry/drill/drill.mjs, "drill: 34 checks passed": the real server, signer and page modules and
+  keepcrypt-core's own sessions: a duplicate stopped by a loaded snapshot, the website (both ways of checking) and the offline
+  checker, the next ceremony at 99 rolls; a clear seed revealed by the snapshot, the code and the QR, online and from the
+  saved copy; another check's code and another seal's QR refused; the collision report gives 2; the stored data holds no
+  code, address or agent. In the registry workflow. The device there is core itself; the Pi app (gate.rs drill_12), Android
+  (SnapshotDrillTest) and iPhone drills run the same refusals from vectors/kcr.json's snapshots, which registry/core
+  rebuilds byte for byte (its vectors test), not from this server's file.
+- The first list, number 1, 2026-11-29, no entry, and its checkpoint: exported by kcr-server, given to the owner to sign
+  offline with OpenSSL (rehearsed with a throwaway key: the same bytes as kcr-signer's).
+Owed by the owner: the two signatures of the first list; a server, if registration is to open. Until
 the key, release builds pin no key and fail closed.
 
 ## Review
