@@ -1,0 +1,258 @@
+# KeepCrypt-Entropy registry CI (tasks/todo.md, M9 R5): registry/, the one networked component, a Cargo
+# workspace of its own (registry/README.md) with its own lockfile, deny.toml and cargo vet records, so no
+# network crate is in the device workspace's. Its Rust tests, its supply chain, its pages' tests, and two
+# clean release builds that must be equal. entropy-ci.yml's gates job scans registry/ with the rest.
+#
+# Hardening, caches and the changes job are entropy-ci.yml's, which says why: read-only token, no secret,
+# only actions/checkout and actions/cache at pinned SHAs, exact cache keys, tools from crates.io.
+
+name: Entropy registry
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    # Explicit bash runs with -eo pipefail: any failing command fails the step.
+    shell: bash
+    working-directory: Entropy/registry
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_DENY: cargo-deny@0.20.2
+  CARGO_AUDIT: cargo-audit@0.22.2
+  CARGO_VET: cargo-vet@0.10.2
+
+jobs:
+  changes:
+    # As entropy-ci.yml's: did this PR or push change Entropy/ or an Entropy workflow? A pull
+    # request's checkout is its merge commit, whose first parent is the base branch; a push to main
+    # compares with the commit main pointed to before. Event data reaches the script through env
+    # only. A range that cannot be read (a new branch, a force push) counts as a change, so every
+    # job runs. The answer is git diff's exit code over the two pathspecs (from the repo root, the
+    # glob quoted for git), never a text match on a list of names: --no-renames reports a file
+    # moved out of Entropy/ as the deletion it is (a rename lists only its new path), a pathspec
+    # also matches the names git prints quoted (non-ASCII), and nothing pipes into an early-exiting
+    # reader, which under -eo pipefail turned a long list into "false" (SIGPIPE). Names: log only.
+    name: registry changes (Entropy/ or this workflow)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      entropy: ${{ steps.diff.outputs.entropy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # An assignment, so a failing rev-parse fails the step (cd "" would carry on in Entropy/).
+          top=$(git rev-parse --show-toplevel)
+          cd "$top"
+          if [ "$EVENT" = pull_request ]; then base=HEAD^1; else base=$BEFORE; fi
+          rc=0
+          git diff --quiet --no-renames "$base" HEAD -- Entropy/ '.github/workflows/entropy-*' 2>/dev/null || rc=$?
+          case $rc in
+            0) entropy=false ;;
+            1) entropy=true ;;
+            *) echo "cannot read the range $base..HEAD (git diff exit $rc); every job runs"; entropy=true ;;
+          esac
+          if [ "$rc" -le 1 ]; then
+            # The first 50 changed paths, both sides of a move, unquoted. sed reads to the end, so
+            # git never writes into a closed pipe.
+            git -c core.quotePath=false diff --name-only --no-renames "$base" HEAD | sed -n '1,50s/^/changed: /p'
+          fi
+          echo "entropy=$entropy" | tee -a "$GITHUB_OUTPUT"
+
+  rust:
+    # The core, the server and the signer against vectors/kcr.json, and the schema, the headers and the
+    # deploy files (server/tests/registry).
+    name: registry (fmt, clippy, test)
+    needs: changes
+    if: needs.changes.outputs.entropy == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            Entropy/registry/target/
+          key: ${{ runner.os }}-${{ runner.arch }}-registry-${{ hashFiles('Entropy/rust-toolchain.toml', 'Entropy/registry/Cargo.lock') }}
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install
+          rustc --version
+          cargo --version
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+
+  supply-chain:
+    # registry/deny.toml: no RNG, HTTP client, TLS or logging crate, crates.io only. cargo vet: an audit or
+    # an exemption for every crate. The tools are entropy-ci.yml's versions and cache.
+    name: registry supply-chain (deny, audit, vet)
+    needs: changes
+    if: needs.changes.outputs.entropy == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install
+          rustc --version
+          cargo --version
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: tools
+        with:
+          path: ~/.cargo-tools
+          key: ${{ runner.os }}-${{ runner.arch }}-tools-${{ env.CARGO_DENY }}-${{ env.CARGO_AUDIT }}-${{ env.CARGO_VET }}
+      - name: Install cargo-deny, cargo-audit and cargo-vet
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: cargo install --locked --root "$HOME/.cargo-tools" "$CARGO_DENY" "$CARGO_AUDIT" "$CARGO_VET"
+      - run: echo "$HOME/.cargo-tools/bin" >> "$GITHUB_PATH"
+      - run: cargo deny --locked check
+      - run: cargo audit
+      - run: cargo vet --locked
+
+  page:
+    # The checking page and the offline checker app (registry/web), with no package but Node itself: the
+    # newest Node 24 or later the runner image holds (module.stripTypeScriptTypes).
+    name: registry page (node --test, two builds)
+    needs: changes
+    if: needs.changes.outputs.entropy == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The runner's newest Node (24 or later), first on PATH
+        run: |
+          newest=$(ls -d "$RUNNER_TOOL_CACHE"/node/*/x64 | sort -V | tail -n 1)
+          major=$("$newest/bin/node" -p 'process.versions.node.split(".")[0]')
+          echo "node $("$newest/bin/node" --version) at $newest"
+          [ "$major" -ge 24 ]
+          echo "$newest/bin" >> "$GITHUB_PATH"
+      - run: node --test
+        working-directory: Entropy/registry/web
+
+  build-a:
+    # One of two clean release builds of the server and the signer; registry result wants them equal.
+    name: registry build (a)
+    needs: changes
+    if: needs.changes.outputs.entropy == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      sums: ${{ steps.sums.outputs.sums }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: Entropy/registry
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install
+          rustc --version
+          cargo --version
+      - name: Release build, then its SHA-256 sums
+        id: sums
+        run: |
+          export RUSTFLAGS="--remap-path-prefix=$HOME=/home --remap-path-prefix=$PWD=/registry"
+          cargo build --release --locked -p kcr-server -p kcr-signer --target-dir "$RUNNER_TEMP/target-a"
+          cd "$RUNNER_TEMP/target-a/release"
+          sums=$(sha256sum kcr-server kcr-signer | tr '\n' ' ')
+          echo "$sums"
+          [ -n "$sums" ]
+          echo "sums=$sums" >> "$GITHUB_OUTPUT"
+
+  build-b:
+    # One of two clean release builds of the server and the signer; registry result wants them equal.
+    name: registry build (b)
+    needs: changes
+    if: needs.changes.outputs.entropy == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      sums: ${{ steps.sums.outputs.sums }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: Entropy/registry
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install
+          rustc --version
+          cargo --version
+      - name: Release build, then its SHA-256 sums
+        id: sums
+        run: |
+          export RUSTFLAGS="--remap-path-prefix=$HOME=/home --remap-path-prefix=$PWD=/registry"
+          cargo build --release --locked -p kcr-server -p kcr-signer --target-dir "$RUNNER_TEMP/target-b"
+          cd "$RUNNER_TEMP/target-b/release"
+          sums=$(sha256sum kcr-server kcr-signer | tr '\n' ' ')
+          echo "$sums"
+          [ -n "$sums" ]
+          echo "sums=$sums" >> "$GITHUB_OUTPUT"
+
+  result:
+    name: registry result
+    needs: [changes, rust, supply-chain, page, build-a, build-b]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job succeeded, or none was needed, and both builds are equal
+        working-directory: /
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          RUN: ${{ needs.changes.outputs.entropy }}
+          RESULTS: ${{ needs.rust.result }} ${{ needs.supply-chain.result }} ${{ needs.page.result }} ${{ needs.build-a.result }} ${{ needs.build-b.result }}
+          A: ${{ needs.build-a.outputs.sums }}
+          B: ${{ needs.build-b.outputs.sums }}
+        run: |
+          fail() { echo "FAIL: $*" >&2; exit 1; }
+          [ "$CHANGES" = success ] || fail "the changes job's result is $CHANGES, not success"
+          case $RUN in
+            true) want=success ;;
+            false) want=skipped ;;
+            *) fail "the changes job said run=$RUN" ;;
+          esac
+          n=0
+          for r in $RESULTS; do
+            [ "$r" = "$want" ] || fail "a job is $r, not $want: $RESULTS"
+            n=$((n + 1))
+          done
+          [ "$n" -eq 5 ] || fail "$n results, not 5"
+          if [ "$RUN" = true ]; then
+            [ -n "$A" ] || fail "build a gave no sums"
+            [ "$A" = "$B" ] || fail "the two builds differ: $A / $B"
+          fi
+          echo "registry: $RESULTS; $A"
