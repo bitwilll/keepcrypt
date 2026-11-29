@@ -21619,8 +21619,25 @@ Branch m9-registry. Formats: registry/README.md.
 - [ ] R6 Duplicate-seed drill end to end against the local test registry: snapshot, website and offline checker, for the
       Pi (simulator), Android and iPhone builds with the test key; a collision report raises the count.
 - [ ] R7 docs, the user guide, the operator's guide.
-Owed by the owner, with no code waiting on it: the registry's domain (REGISTRY_ORIGIN is registry.invalid), the
-production key made offline and its public half, a host. Until then release builds pin no key and fail closed.
+- The owner's words (2026-11-29): the database "can be shared with offline copy as well" (the signed `.kcr` and the log);
+  "registry's web address. : nocash.org/keepcryptdb, host this in vercel : nocash project. build nocash.org website if
+  needed and under the directory path"; "add /nocash folder in github for registry in current git repository"; "also in
+  future, give option in app to change registry website or link"; and how to make the production signing key.
+- [ ] R8 `nocash/` at the repository's root: a small nocash.org site and, under /keepcryptdb, the checking page, the latest
+      signed snapshot, the checkpoint and the tiles. Static only.
+- [ ] R9 REGISTRY_ORIGIN = https://nocash.org/keepcryptdb in core, verify.py, the vectors, the apps' tests and the docs; the
+      page works under that path.
+- [ ] R10 (future, the owner's word; not M9) a setting in the apps for another registry address. The pinned key does not
+      change with it, so another address can only answer with data that key signed, but QR links then lead elsewhere:
+      it needs a design and the owner's approval.
+OPEN, Vercel and the spec: Vercel has no lasting disk (the axum and SQLite server cannot run there), limits the number of
+files (2^20 proof files cannot be there), and keeps request logs with client addresses that cannot be turned off, while
+the spec and the gate say no IP logs. So: static files there, checks answered from the downloaded snapshot (nothing of a
+seal, not even its prefix, is sent), and registration, the one request that carries a code, on a host of the owner's
+running registry/deploy. The spec's "no IP logs" line is then true of registration and not of downloads: the docs must say
+so; the owner's decision is asked for before anything is public.
+Owed by the owner: the production key made offline and its public half; a host for registration; Vercel access. Until
+the key, release builds pin no key and fail closed.
 
 ## Review
 _Added after completion, with pasted proof for every ticked item._
