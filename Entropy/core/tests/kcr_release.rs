@@ -51,13 +51,14 @@ fn no_kcr_json_case_passes() {
     let mut signatures = 0;
     for case in snapshots.iter().chain(proofs) {
         let name = text(&case["name"]);
-        let error = match (case["kcr_hex"].as_str(), case["ur"].as_str()) {
-            (Some(_), _) => verify_snapshot(&hex(&case["kcr_hex"])).err(),
-            (None, Some(qr)) => verify_bucket_proof_qr(qr).err(),
-            (None, None) => verify_bucket_proof(&hex(&case["kcp1_hex"])).err(),
+        let result = match (case["kcr_hex"].as_str(), case["ur"].as_str()) {
+            (Some(_), _) => verify_snapshot(&hex(&case["kcr_hex"])).map(|_| ()),
+            (None, Some(qr)) => verify_bucket_proof_qr(qr).map(|_| ()),
+            (None, None) => verify_bucket_proof(&hex(&case["kcp1_hex"])).map(|_| ()),
         };
-        let Some(error) = error else {
-            panic!("{name} passed in a release build");
+        let error = match result {
+            Err(error) => error,
+            Ok(()) => panic!("{name} passed in a release build"),
         };
         assert!(
             !matches!(error, CoreError::NoRegistryKey),
