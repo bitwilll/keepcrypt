@@ -21510,6 +21510,10 @@ proven unable to reduce output entropy. Depends on M4.
   release, up to 8 times, the tile itself the check. A failure to stop the recorder no longer hides the first failure.
   Proof (kc36): idle 3 of 3 and with 8 busy loops 3 of 3 (with the 14-twentieths drag: 0 of 3), one drag each, 12 of 12.
 
+- CI at 315566a2 (2026-11-29), every job green: Entropy CI 46218847425, Pi image 46218847417 (a = b), iPhone
+  46218847449, Android 46218847530 (API 36's registry part, RecordingTest in it, 1316 s: the first green since
+  cc06970a, after three red).
+
 ### Needed from the owner before each stage (Stage A needs nothing)
 1. Approval of this plan and of M7's gate (merge of PR bitwilll/keepcrypt#12).
 2. Hardware for B to D: an Infinite Noise TRNG and a USB hub, the Pi camera, an I2S microphone, an I2C IMU; which
