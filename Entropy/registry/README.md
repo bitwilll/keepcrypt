@@ -50,5 +50,6 @@ All integers are big-endian. `T` is the 32-byte seal tag. A day is the UTC date 
 
 ## Never
 
-No IP address, user agent, cookie, account or code in any table, log line or error. The reverse proxy runs with access
-logs off (`registry/deploy/`, checked by a test). No per-address limit. Nothing about a request is logged.
+On the registry's own server: no IP address, user agent, cookie, account or code in any table, log line or error. The
+static site at nocash.org is a hosting company's, which keeps request logs of its own; it receives no seal code and no tag
+(docs/registry-operator.md). The reverse proxy runs with access logs off (`registry/deploy/`, checked by a test). No per-address limit. Nothing about a request is logged.

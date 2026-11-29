@@ -21618,7 +21618,9 @@ Branch m9-registry. Formats: registry/README.md.
       of the server equal.
 - [ ] R6 (part done, below) Duplicate-seed drill end to end against the local test registry: snapshot, website and offline checker, for the
       Pi (simulator), Android and iPhone builds with the test key; a collision report raises the count.
-- [ ] R7 docs, the user guide, the operator's guide.
+- [x] R7 docs, the user guide, the operator's guide. docs/registry-operator.md; the spec and
+      registry/README.md say "no IP logs" of the registry's own server and not of the site's host; the user guide names
+      nocash.org/keepcryptdb and that this release pins no key.
 - The owner's words (2026-11-29): the database "can be shared with offline copy as well" (the signed `.kcr` and the log);
   "registry's web address. : nocash.org/keepcryptdb, host this in vercel : nocash project. build nocash.org website if
   needed and under the directory path"; "add /nocash folder in github for registry in current git repository"; "also in
@@ -21661,6 +21663,8 @@ Node 24, nocash.org added; its one deployment is bitwilll/nocash's initial commi
   rebuilds byte for byte (its vectors test), not from this server's file.
 - The first list, number 1, 2026-11-29, no entry, and its checkpoint: exported by kcr-server, given to the owner to sign
   offline with OpenSSL (rehearsed with a throwaway key: the same bytes as kcr-signer's).
+- Not built: a command that writes the log's tiles to files for nocash.org. With registration closed the log has none;
+  it is owed when registration opens (docs/registry-operator.md, "Opening registration").
 Owed by the owner: a key made and kept on a computer never online, its public half, then the two signatures of the first
 list; a server, if registration is to open.
 
