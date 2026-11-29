@@ -1,0 +1,21 @@
+[package]
+name = "kcr-core"
+description = "KeepCrypt registry core: codes, tags, snapshots, proofs, the log and the proof of work. No network, clock or files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sha2.workspace = true
+ed25519-dalek.workspace = true
+base64ct.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+keepcrypt-core.workspace = true
+serde_json = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true
