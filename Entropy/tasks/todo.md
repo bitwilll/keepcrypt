@@ -21598,6 +21598,30 @@ Owed from earlier gates and unchanged: M7's auditor, third-party rebuild, minisi
 4. Where the lab data lives if it is too large for git.
 5. Whether E (phone camera and microphone extras) stays in M8 or waits: it adds two permissions to each app.
 
+
+## M9: Seal registry
+
+Gate (docs/build-plan.md): a duplicated test seed is stopped by a loaded snapshot, the website and the offline checker
+app on every platform; go-ahead codes and QRs reveal words only for clear seals; a collision report raises the count;
+schema and proxy config hold no IPs or codes. Owner, 2026-11-29: "merge, and start m9 do not ask furhter, do it and make
+it done": M8's merge once its head is green, and M9's plan approved as below. M9's own gate and merge still stop.
+Branch m9-registry. Formats: registry/README.md.
+
+- [ ] R1 registry/core: code to T, buckets, KCR1 and KCP1 building byte for byte as vectors/kcr.json (every valid
+      snapshot and proof rebuilt; every negative still refused by keepcrypt-core), log hashing, proof of work.
+- [ ] R2 registry/server: API, SQLite (schema test: no IP, user-agent, cookie or code column), replay rule, rate cap,
+      export and install, tiles; deploy config with access logs off and its test.
+- [ ] R3 registry/signer: offline sign, refuse any mismatch or going back, rotation.
+- [ ] R4 registry/web: checking page and offline checker app; Ed25519 and SHA-256 by WebCrypto alone; strict CSP and SRI;
+      go-ahead code and QR only for a verified no-match; no input box; vectors/kcr.json run against the page's code.
+- [ ] R5 CI: a registry workflow (fmt, clippy, test, deny, audit, vet, page tests), gate rules for registry/, two builds
+      of the server equal.
+- [ ] R6 Duplicate-seed drill end to end against the local test registry: snapshot, website and offline checker, for the
+      Pi (simulator), Android and iPhone builds with the test key; a collision report raises the count.
+- [ ] R7 docs, the user guide, the operator's guide.
+Owed by the owner, with no code waiting on it: the registry's domain (REGISTRY_ORIGIN is registry.invalid), the
+production key made offline and its public half, a host. Until then release builds pin no key and fail closed.
+
 ## Review
 _Added after completion, with pasted proof for every ticked item._
 
