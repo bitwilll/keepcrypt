@@ -7,6 +7,7 @@
     {"id": "home", "name": "Home", "title": "Home", "kind": "Public"},
     {"id": "length", "name": "Length", "title": "How many words?", "kind": "Public"},
     {"id": "device_entropy", "name": "DeviceEntropy", "title": "Device entropy", "kind": "Public"},
+    {"id": "snake", "name": "Snake", "title": "Snake", "kind": "Public"},
     {"id": "commitment", "name": "Commitment", "title": "Commitment C", "kind": "Public"},
     {"id": "dice", "name": "Dice", "title": "Dice", "kind": "Public"},
     {"id": "check_prompt", "name": "CheckPrompt", "title": "Check for collisions", "kind": "Public"},

@@ -57,6 +57,7 @@ internal object Walk {
         Screen.Length to Step(Screen.Home) { it.model.chooseMode(Mode.Mixed) },
         Screen.Working to Step(Screen.Length) { it.model.chooseLength(Words.TwentyFour) },
         Screen.DeviceEntropy to Step(Screen.Working) { it.worker.run() },
+        Screen.Snake to Step(Screen.DeviceEntropy) { it.model.playSnake() },
         Screen.Commitment to Step(Screen.DeviceEntropy) { it.model.deviceEntropyDone() },
         Screen.Dice to Step(Screen.Commitment) { it.model.commitmentDone() },
         Screen.CheckPrompt to Step(Screen.Dice) {

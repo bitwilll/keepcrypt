@@ -3,7 +3,7 @@
 // hold to Android's: a heading or the title is a header (Android's heading()); a live line, and the notice,
 // is spoken politely when it appears or changes while its screen stays (liveRegion Polite: here a queued
 // announcement of its own fixed or public text, and the updates-frequently trait); a QR code is an image
-// named by its kind, never by its data (Role.Image, contentDescription kind.spoken); a pad's key is a button
+// named by its kind, never by its data (Role.Image, contentDescription kind.spoken), and Snake's board an image with a fixed name; a pad's key is a button
 // named by its label, its letter or "space" (Role.Button, its text the label); the cover and the idle
 // warning are a button that takes them away (clickable). Android's stateDescription is used nowhere, so
 // nothing stands for it. Android marks a secret's node and a Protected pad's keys sensitive (isSensitiveData),
@@ -13,7 +13,7 @@
 
 /// The kinds of element VoiceOver is told of.
 enum Spoken: CaseIterable {
-    case heading, title, liveLine, notice, qrCode, padKey, overlay
+    case heading, title, liveLine, notice, qrCode, gameBoard, padKey, overlay
 }
 
 /// What VoiceOver is told of one kind: its traits, whether its text is announced as it appears or changes,
@@ -32,7 +32,7 @@ func spokenSemantics(_ kind: Spoken) -> SpokenSemantics {
     switch kind {
     case .heading, .title: return SpokenSemantics(header: true)
     case .liveLine, .notice: return SpokenSemantics(updatesFrequently: true, announced: true)
-    case .qrCode: return SpokenSemantics(image: true, labelled: true)
+    case .qrCode, .gameBoard: return SpokenSemantics(image: true, labelled: true)
     case .padKey: return SpokenSemantics(button: true, labelled: true)
     case .overlay: return SpokenSemantics(button: true)
     }
@@ -46,5 +46,5 @@ let liveLineIds: Set<String> = androidLiveLineIds.union(["network_state"])
 /// Android's live lines, by tag.
 let androidLiveLineIds: Set<String> = [
     "scan_line", "code_refused", "wrong_confirm", "save_failure", "entry_refusal", "keys_page", "file_refusal",
-    "dice_count", "dice_minimum", "dice_cap", "more_below", "extra_camera_line", "extra_microphone_line",
+    "dice_count", "dice_minimum", "dice_cap", "more_below", "extra_camera_line", "extra_microphone_line", "snake_over",
 ]

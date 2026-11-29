@@ -175,7 +175,14 @@ class CaptureTest {
             Screen.Home -> onMain { model.startOffline() }
             Screen.Length -> onMain { model.chooseMode(Mode.Mixed) }
             Screen.DeviceEntropy -> onMain { model.chooseLength(Words.TwentyFour) }
-            Screen.Commitment -> onMain { model.deviceEntropyDone() }
+            Screen.Snake -> {
+                onMain { model.playSnake() }
+                waitUntil("Snake's round over, so its screen stands still") { onMain { model.state.value.snake?.over == true } }
+            }
+            Screen.Commitment -> onMain {
+                model.leaveSnake()
+                model.deviceEntropyDone()
+            }
             Screen.Dice -> onMain { model.commitmentDone() }
             Screen.CheckPrompt -> finishDice(activity, 99)
             Screen.SkipConfirm -> onMain { model.skip() }

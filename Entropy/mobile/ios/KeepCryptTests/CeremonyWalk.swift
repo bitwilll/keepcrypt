@@ -47,6 +47,7 @@ enum Walk {
         .length: Step(from: .home) { $0.model.chooseMode(.mixed) },
         .working: Step(from: .length) { $0.model.chooseLength(.twentyFour) },
         .deviceEntropy: Step(from: .working) { $0.worker.run() },
+        .snake: Step(from: .deviceEntropy) { $0.model.playSnake() },
         .commitment: Step(from: .deviceEntropy) { $0.model.deviceEntropyDone() },
         .dice: Step(from: .commitment) { $0.model.commitmentDone() },
         .checkPrompt: Step(from: .dice) { rig in

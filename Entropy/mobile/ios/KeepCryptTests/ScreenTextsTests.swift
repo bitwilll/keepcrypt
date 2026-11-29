@@ -2,7 +2,7 @@
 // overlays, notices and stop screen show (Texts.swift, Ceremony.swift's noticeLine and stopLine) is pinned
 // against :screens' own Kotlin sources, bundled as file references (FirstLaunch.kt, StartScreens.kt,
 // Screens.kt, HomeScreens.kt, Kit.kt, BackupScreens.kt, and from D4 CheckScreens.kt, Drawing.kt and
-// WordsScreens.kt, and from D6 ExportScreens.kt), as WireTests pins Wire.swift against wire.rs: each
+// WordsScreens.kt, from D6 ExportScreens.kt, and from M5b SnakeScreen.kt), as WireTests pins Wire.swift against wire.rs: each
 // text is a string literal there, once Kotlin's "a " + "b" splits over lines are joined. So a wording
 // change on either side fails here until both agree. The iPhone's own lines (the offline check's, a
 // screenshot's notice) are named and checked to be no Kotlin literal. Also the laid-out values: the dice
@@ -14,7 +14,7 @@ final class ScreenTextsTests: XCTestCase {
     /// The bundled Kotlin sources, each with its string literals' line splits joined.
     private func kotlin() throws -> String {
         var joined = ""
-        for name in ["FirstLaunch", "StartScreens", "Screens", "HomeScreens", "Kit", "BackupScreens", "CheckScreens", "Drawing", "WordsScreens", "ExportScreens"] {
+        for name in ["FirstLaunch", "StartScreens", "Screens", "HomeScreens", "Kit", "BackupScreens", "CheckScreens", "Drawing", "WordsScreens", "ExportScreens", "SnakeScreen"] {
             let text = try XCTUnwrap(String(data: Vectors.resource(name, "kt"), encoding: .utf8), "\(name).kt")
             joined += text + "\n"
         }
@@ -34,6 +34,7 @@ final class ScreenTextsTests: XCTestCase {
             StartTexts.extrasNote, StartTexts.cameraLabel, StartTexts.cameraOn, StartTexts.cameraMixed,
             StartTexts.cameraRefused, StartTexts.cameraMissing, StartTexts.microphoneLabel, StartTexts.microphoneOff,
             StartTexts.microphoneOn, StartTexts.microphoneMixed, StartTexts.microphoneRefused, StartTexts.microphoneMissing,
+            StartTexts.play, SnakeTexts.board, SnakeTexts.roundOver, SnakeTexts.again, SnakeTexts.leave,
             StartTexts.commitmentNote, StartTexts.picked, StartTexts.undo, StartTexts.confirm, StartTexts.done,
             StartTexts.diceMinimum, StartTexts.diceCap, StartTexts.diceHow, StartTexts.diceOnly, appName,
             ShellTexts.working, ShellTexts.stopped, ShellTexts.stopNote, ShellTexts.closeApp, ShellTexts.coverLine,
@@ -101,6 +102,13 @@ final class ScreenTextsTests: XCTestCase {
         XCTAssertTrue(source.contains("\"Proof from snapshot No. ${header.number}, dated ${registryDate(header.date)}: $entries in this seal's bucket.\""))
         XCTAssertTrue(source.contains("\"No collision for seal $sealId, as of the date your checker showed.\""))
         XCTAssertTrue(source.contains("\"No collision for seal $sealId as of ${registryDate(registry.date)}.\""))
+        // Snake's steering buttons, which SnakeScreen.kt names by their headings.
+        XCTAssertTrue(source.contains("fun steerLabel(heading: SnakeHeading): String = heading.name"))
+        XCTAssertTrue(source.contains("fun steerTag(heading: SnakeHeading): String = \"snake_\" + heading.name.lowercase()"))
+        for heading in SnakeHeading.allCases {
+            XCTAssertEqual(SnakeTexts.steer(heading).lowercased(), String(describing: heading))
+            XCTAssertTrue(source.contains("SnakeHeading." + SnakeTexts.steer(heading)))
+        }
         // The words' headers, as WordsScreens.kt builds them.
         XCTAssertTrue(source.contains("private const val PARTS = \" \u{00B7} \""))
         XCTAssertTrue(source.contains("\"Insert \" + digits(insert.position, 2) + PARTS + deviceText(insert)"))

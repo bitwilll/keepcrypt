@@ -142,9 +142,11 @@ Phones do not expose a raw hardware noise source to apps, so the device leg is t
 | Motion sensors | `SensorManager` accelerometer and gyroscope | Core Motion accelerometer and gyroscope | Mixed in, zero credit |
 | Camera frames (luminance as the phone gives it, lens covered) | Optional, off by default; camera permission | Optional, off by default; camera permission | Mixed in, zero credit |
 | Microphone raw PCM | Optional, off by default; microphone permission | Optional, off by default; microphone permission | Mixed in, zero credit |
-| Snake and Tetris | Optional waiting screen; pieces from core's `game_random` (its own `getrandom` call), never the pool | Same | Only their touch timing is mixed in |
+| Snake (Tetris later) | Optional waiting screen; its food from core's `game_random` (its own `getrandom` call), never the pool | Same | Only their touch timing is mixed in |
 
 **The camera and microphone extras.** Two switches on Device entropy, off at every ceremony. Turning one on asks for its permission if the phone has not given it; refused or missing, the switch stays off and the ceremony goes on without it. On, it takes at most 30 frames, or 2 seconds of sound, straight into the session as an uncredited extra before the commitment, and stops; it also stops when switched off, when the screen is left and when the app is left. Nothing is recorded, saved, shown or sent, every buffer is wiped, and a source that was started and then fails halts the session. The phone's own camera and microphone indicators show while one runs.
+
+**Snake.** "Play while you wait" on Device entropy opens it, in the default mode only. The game holds no path to the pool: its food comes from core's `game_random`, 32 bytes at a time, and an error from that call halts the session. While it is open the touches still reach the pool as on Device entropy, and motion and a camera or microphone that is on run on. Its moves are no input, so the idle warning and wipe come as ever. It closes by Leave or the system Back, when the app is left, and with the screen whenever the session ends, so it is never open at the commitment.
 
 The app explains the default mode in one sentence: "Your seed is safe if either your phone or your dice are honest."
 
@@ -175,7 +177,7 @@ The phone ceremony mirrors the Pi screen for screen, so one user guide and one v
 3. **Go offline.** Shows the airplane-mode and Wi-Fi state; the Start button stays disabled until both say offline.
 4. **Home.** New seed, Dice-only seed, Check a backup, Load registry snapshot, Verify another device's ceremony, About.
 5. **Length.** 12 words (default; fills one KeepCrypt Hinge or Screw) or 24.
-6. **Device entropy.** Motion and touch extras are mixed in, and the camera and microphone if switched on, with optional Snake or Tetris; the OS CSPRNG is read at the commitment.
+6. **Device entropy.** Motion and touch extras are mixed in, and the camera and microphone if switched on, with optional Snake (Tetris later); the OS CSPRNG is read at the commitment.
 7. **Commitment.** C as 16 groups of 4 hex characters.
 8. **Dice.** 1 to 6 pad with undo; count and bits only, never the roll history.
 9. **Check for collisions.** The same prompt and seal card as the Pi: automatic with a loaded snapshot; otherwise the user scans the check QR with the website or the offline checker app on a second device, then scans the go-ahead QR back with the camera (works in airplane mode) or types the go-ahead code. Only a verified go-ahead reveals the words; a Stop wipes the session unseen and offers "Add fresh entropy", and "Cannot check" wipes it and offers "Start again". Both restart through `Wiped::restart`, never a fresh `Session::new`, as on the Pi.

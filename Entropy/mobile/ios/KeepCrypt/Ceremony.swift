@@ -237,6 +237,8 @@ struct UiState {
     /// Device entropy's camera and microphone switches.
     var camera = ExtraSwitch.off
     var microphone = ExtraSwitch.off
+    /// Snake's round, on its screen alone (public: nothing of the pool is in it).
+    var snake: Snake?
     /// C on the commitment screen, as 16 groups of 4 hex digits (public).
     var commitment: String?
     /// The seal card (public), from Check now on and never on the prompt (lead decision M5-55).
@@ -537,11 +539,12 @@ final class CeremonyModel: ObservableObject {
     /// The app went to the background (the scene's background phase, Android's stop), not for a picker
     /// the app opened (the picker rule). During a long call and on a Protected screen the session is
     /// discarded at once; on a Public screen the privacy cover goes up and the background time starts. The
-    /// camera and the microphone stop, and their switches show off. A permission prompt leaves the scene
+    /// camera and the microphone stop, and their switches show off; Snake closes. A permission prompt leaves the scene
     /// inactive, never in the background, so it is no leaving.
     func appLeft() {
         if stopped() { return }
         stopExtras()
+        closeSnake()
         if !foreground { return }
         if !timers.left() { return }
         foreground = false
@@ -624,8 +627,8 @@ final class CeremonyModel: ObservableObject {
         discard(.screenshot)
     }
 
-    /// A touch anywhere, with the event's uptime in milliseconds: on Device entropy that time, and the
-    /// clock's nanoseconds as it arrives, go into the pool with no credit (docs/mobile-apps.md, "Touch
+    /// A touch anywhere, with the event's uptime in milliseconds: on Device entropy (Snake's screen included) that
+    /// time, and the clock's nanoseconds as it arrives, go into the pool with no credit (docs/mobile-apps.md, "Touch
     /// and button timing"); anywhere else, nothing.
     func touched(uptimeMillis: Int64) {
         guard collecting() else { return }
@@ -646,7 +649,7 @@ final class CeremonyModel: ObservableObject {
 
     /// The system Back and the Back buttons of the scan screen, the code entry and each one-way choice's
     /// confirm screen: back to the screen before only where nothing is lost (Android's back: Length to
-    /// Home, Home to Go offline, Go offline to First launch; Skip's confirm to the check prompt; the check
+    /// Home, Snake to Device entropy, Home to Go offline, Go offline to First launch; Skip's confirm to the check prompt; the check
     /// QR to the seal card, and the scan screen, the confirms and the code entry to the check QR, each
     /// with the same check and nonce, the typed code wiped; on the words, their overview and the backup
     /// passphrase the page before, and on the descriptor QR the account QR; the BIP39 passphrase's entry
@@ -865,6 +868,45 @@ final class CeremonyModel: ObservableObject {
         for extra in [camera, microphone] where state[keyPath: extra.row].live {
             stopExtra(extra, .off)
         }
+    }
+
+    /// Device entropy's "Play while you wait" (docs/mobile-apps.md, step 6): Snake, over Device entropy, which
+    /// goes on under it: its touches, motion, camera and microphone still reach the pool. The game's bytes are
+    /// Core's own (newSnake), and an error from them halts, as any short call's.
+    func playSnake() {
+        guard pressOn(.deviceEntropy), collecting(), let snake = done({ $0.newSnake() }) else { return }
+        show(.snake) { $0.snake = snake }
+    }
+
+    /// Snake's Up, Down, Left or Right, or a swipe on its board: the next move's heading.
+    func steerSnake(_ heading: SnakeHeading) {
+        guard pressOn(.snake) else { return }
+        state.snake?.steer(heading)
+    }
+
+    /// Snake's "Play again", once its round has ended: a new one.
+    func playAgain() {
+        guard pressOn(.snake), state.snake?.over == true, let snake = done({ $0.newSnake() }) else { return }
+        state.snake = snake
+    }
+
+    /// Snake's Leave: Device entropy, as it stands, the round gone.
+    func leaveSnake() {
+        if pressOn(.snake) { closeSnake() }
+    }
+
+    /// Snake's tick, the view's: the round one move on while its screen shows uncovered. No input: the idle
+    /// time runs on.
+    func gameTick() {
+        guard collecting(), state.overlay == nil, let snake = state.snake, !snake.over,
+              let next = done({ $0.moveSnake(snake) })
+        else { return }
+        state.snake = next
+    }
+
+    /// Snake closes, if it is open: back to Device entropy.
+    private func closeSnake() {
+        if state.screen == .snake { show(.deviceEntropy) }
     }
 
     /// Device entropy's Continue: the camera and the microphone stop; then the commitment, which reads the
@@ -1530,8 +1572,10 @@ final class CeremonyModel: ObservableObject {
     /// The platform's end of the model: everything the slot holds goes, the kept Wiped and a loaded
     /// snapshot too, a long call running drops its result, and every pad's entry, QR code, word page,
     /// verdict, passphrase page, confirm choice, export and D on show is wiped, with the backup's, Check
-    /// a backup's and the snapshot's files; the motion source, the camera and the microphone stop.
+    /// a backup's and the snapshot's files; the motion source, the camera and the microphone stop, and Snake
+    /// closes.
     func wipeAll() {
+        closeSnake()
         motion.stop()
         stopExtras()
         running?.discarded = true
@@ -1983,7 +2027,8 @@ final class CeremonyModel: ObservableObject {
 
     /// Shows screen (its page, notice and the public values fill sets), through the privacy gate when it
     /// is Protected and the screen it leaves is not (a long call's screen stands for the screen its call
-    /// came from). Away from the app the privacy cover stays up.
+    /// came from). Away from the app the privacy cover stays up. Between Device entropy and Snake the camera's
+    /// and the microphone's switches stay as they are.
     private func show(_ screen: Screen, page: Int = 0, notice: Notice? = nil, _ fill: (inout UiState) -> Void = { _ in }) {
         let current = state
         let leaving = current.screen.isWorking ? from.screen : current.screen
@@ -1997,12 +2042,16 @@ final class CeremonyModel: ObservableObject {
         next.diceOnly = mode == .diceOnly
         next.twoDevices = words == .twentyFour
         next.loaded = snapshot
+        if Self.collects(leaving), Self.collects(screen) {
+            next.camera = current.camera
+            next.microphone = current.microphone
+        }
         fill(&next)
         enter(next)
     }
 
     /// The next state, and what a screen holds while it shows: the motion source runs only on Device
-    /// entropy, and so do the camera and the microphone, off each time it is entered; each pad's entry is wiped when its screen leaves; a QR code, word page, verdicts,
+    /// entropy and Snake over it, and so do the camera and the microphone, off each time it is entered; each pad's entry is wiped when its screen leaves; a QR code, word page, verdicts,
     /// passphrase page, confirm choices, export or D the state held and the next one does not are wiped
     /// (rule 5). The backup's encrypted file is wiped once neither the save screen nor a long call shows,
     /// Check a backup's file and entries once neither its entry nor a long call does, and Load registry
@@ -2030,7 +2079,7 @@ final class CeremonyModel: ObservableObject {
         }
         if !next.screen.isWorking { dropSnapshotFile() }
         if next.screen == before { return }
-        if before == .deviceEntropy {
+        if Self.collects(before), !Self.collects(next.screen) {
             motion.stop()
             camera.end()
             microphone.end()
@@ -2040,7 +2089,7 @@ final class CeremonyModel: ObservableObject {
         if before == .readbackEntry { readbackLetters.wipe() }
         if before == .backupConfirm || before == .backupCheckEntry { backupLetters.wipe() }
         if before == .bip39Entry { bip39Letters.wipe() }
-        if next.screen == .deviceEntropy {
+        if Self.collects(next.screen), !Self.collects(before) {
             camera.taken = 0
             microphone.taken = 0
             motion.start { [weak self] in self?.motionSample($0) }
@@ -2106,7 +2155,8 @@ final class CeremonyModel: ObservableObject {
             current.fileRefusal.map { "file " + String(describing: $0) },
             current.codeRefused ? "code" : nil,
         ].compactMap { $0 }
-        return "screen \(current.screen.id); gate \(current.gate ? "yes" : "no"); overlay \(overlay); offline \(current.offline ? "yes" : "no"); working "
+        let snake = current.snake?.body.last.map { "row \($0.row) column \($0.column)" } ?? "none"
+        return "screen \(current.screen.id); snake \(snake); gate \(current.gate ? "yes" : "no"); overlay \(overlay); offline \(current.offline ? "yes" : "no"); working "
             + "\(current.screen.isWorking ? "yes" : "no"); long call \(running == nil ? "no" : "yes"); notice \(notice); "
             + "dice \(dice); pick \(dicePick.length == 1 ? "yes" : "no"); refusals "
             + "\(refusals.isEmpty ? "none" : refusals.joined(separator: ", ")); halt \(current.halt.map { String(describing: $0) } ?? "none"); "
@@ -2148,6 +2198,7 @@ final class CeremonyModel: ObservableObject {
         case .goOffline: return .firstLaunch
         case .home: return .goOffline
         case .length: return .home
+        case .snake: return .deviceEntropy
         case .skipConfirm: return .checkPrompt
         case .checkQr: return .sealCard
         case .scan, .codeEntry, .matchFoundConfirm, .cannotCheckConfirm: return .checkQr
@@ -2168,8 +2219,8 @@ final class CeremonyModel: ObservableObject {
         switch screen {
         case .selfTest, .firstLaunch, .goOffline, .working, .stop:
             return false
-        case .home, .length, .deviceEntropy, .commitment, .dice, .checkPrompt, .skipConfirm, .sealCard, .checkQr, .scan,
-             .codeEntry, .matchFoundConfirm, .cannotCheckConfirm, .collision, .collisionReport, .checkResult, .words,
+        case .home, .length, .deviceEntropy, .snake, .commitment, .dice, .checkPrompt, .skipConfirm, .sealCard, .checkQr,
+             .scan, .codeEntry, .matchFoundConfirm, .cannotCheckConfirm, .collision, .collisionReport, .checkResult, .words,
              .wordsOverview, .deviceSwap, .readbackEntry, .readbackMismatch, .readbackDone, .wallet, .backupOffer,
              .backupPassphrase, .backupConfirm, .backupSave, .backupVerified, .watchOffer, .bip39Ask, .bip39Entry,
              .watchSummary, .watchAccountQr, .watchDescriptorQr, .registerOffer, .registerQr, .revealDOffer, .revealD,
@@ -2178,9 +2229,13 @@ final class CeremonyModel: ObservableObject {
         }
     }
 
-    /// The slot is collecting and Device entropy shows: extras go into the pool (until the commitment).
+    /// Device entropy, and Snake, which is played over it.
+    private static func collects(_ screen: Screen) -> Bool { screen == .deviceEntropy || screen == .snake }
+
+    /// The slot is collecting and Device entropy or Snake over it shows: extras go into the pool (until the
+    /// commitment).
     private func collecting() -> Bool {
-        session && running == nil && state.screen == .deviceEntropy
+        session && running == nil && Self.collects(state.screen)
     }
 
     /// A motion sample from the motion source: into the pool while collecting; wiped either way.

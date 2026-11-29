@@ -1,0 +1,1 @@
+let food = core.gameRandom()

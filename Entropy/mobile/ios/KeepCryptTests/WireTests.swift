@@ -62,7 +62,7 @@ final class WireTests: XCTestCase {
             ours[screaming(String(describing: op))] = Int(op.rawValue)
         }
         XCTAssertEqual(ours, consts(source, "u32"))
-        XCTAssertEqual(ours.count, 38)
+        XCTAssertEqual(ours.count, 39)
         XCTAssertEqual(Wire.Op.halt.rawValue, 0, "an op the table does not hold")
     }
 
@@ -142,6 +142,10 @@ final class WireTests: XCTestCase {
         XCTAssertTrue(seal.isFilled(row: 0, column: 0))
         XCTAssertTrue(seal.isFilled(row: 7, column: 7))
         XCTAssertFalse(seal.isFilled(row: 0, column: 1))
+        let game = (0..<32).map { UInt8($0) }
+        XCTAssertEqual(try done(try reply(decoded([Wire.ok] + game) { $0.gameBytes() }), "the game's bytes"), game)
+        XCTAssertTrue(isMalformed(decoded([Wire.ok] + game.dropLast()) { $0.gameBytes() }), "31 bytes")
+        XCTAssertTrue(isMalformed(decoded([Wire.ok] + game + [0]) { $0.gameBytes() }), "33 bytes")
         let header: [UInt8] = [Wire.ok, 1, 1] + [0, 0, 0, 0, 0, 0, 0, 9] + [0x01, 0x35, 0x30, 0x3D] + [0, 0, 0, 2] + [1]
         guard case .collision(let registry) = try done(try reply(decoded(header) { $0.revealed() }), "revealed") else {
             throw Unexpected(what: "a collision")
