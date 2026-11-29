@@ -73,6 +73,13 @@ enum Got {
     Halted,
 }
 
+/// Refused: the key this build pins did not sign it.
+fn bad_signature() -> Got {
+    Got::Refused(Refusal::Core(CoreError::Snapshot(
+        SnapshotError::BadSignature,
+    )))
+}
+
 fn got<T>(reply: Reply<T>) -> Got {
     match reply {
         Reply::Done(_) => Got::Done,
@@ -1222,16 +1229,13 @@ fn ffi_verify_py_tie() {
 // The test registry's drill (todo.md, M5 group 11; the gate's "a Stop wipes them"): with-dice-50
 // loaded, its Stale warning at an M5 date, catches dice-50-words12's rolls before any word page:
 // Match found by itself, the report of the destroyed seed, and a restart that needs 99 rolls,
-// whose seed the same snapshot clears. A release build pins no key: the snapshot is refused.
+// whose seed the same snapshot clears. A release build's key did not sign it: it is refused.
 #[test]
 fn ffi_drill_12() {
     let slot = Slot::new();
     let loaded = slot.load_snapshot(&snapshot("with-dice-50"), M5_DAY);
     if !registry_key_is_test() {
-        assert_eq!(
-            got(loaded),
-            Got::Refused(Refusal::Core(CoreError::NoRegistryKey))
-        );
+        assert_eq!(got(loaded), bad_signature());
         assert_eq!(slot.holds(), HOME, "nothing loaded");
         return;
     }
@@ -1276,7 +1280,7 @@ fn ffi_drill_12() {
 // words, Stale at an M5 date and Current at its own; a proof for another bucket is refused and the
 // check stays; collision-dice-50 gives a collision; QR text that is no UR is refused. A wrong typed
 // code is refused, then the right one reveals, in either build. A release build refuses every
-// proof for want of a key, and the check stays.
+// proof its key did not sign, and the check stays.
 #[test]
 fn ffi_proof_paths() {
     let clear = proof_ur("clear-empty-bucket");
@@ -1289,12 +1293,13 @@ fn ffi_proof_paths() {
         Got::Refused(Refusal::Code(CheckError::WrongCode))
     );
     if !registry_key_is_test() {
-        for text in [clear.as_str(), "not a ur"] {
-            assert_eq!(
-                got(slot.reveal_proof(text, M5_DAY)),
-                Got::Refused(Refusal::Core(CoreError::NoRegistryKey))
-            );
-        }
+        assert_eq!(got(slot.reveal_proof(&clear, M5_DAY)), bad_signature());
+        assert_eq!(
+            got(slot.reveal_proof("not a ur", M5_DAY)),
+            Got::Refused(Refusal::Core(CoreError::Snapshot(SnapshotError::Ur(
+                UrError::NotUr
+            ))))
+        );
         assert_eq!(
             done(slot.check_request()),
             url,
@@ -1405,23 +1410,33 @@ fn ffi_freshness() {
     }
 }
 
-// No registry key in a release build (todo.md:3069-3070; M5 group 11): every snapshot and every
-// proof in kcr.json, the UR cases' text included, is refused with NoRegistryKey before any byte is
-// read, and nothing is loaded. The test-registry build pins the test key.
+// The production key signed nothing in kcr.json (M9): a release build refuses every snapshot and
+// every proof in it, the UR cases' text included, never for want of a key, and nothing is loaded.
+// The test-registry build pins the test key.
 #[test]
-fn ffi_no_registry_key() {
+fn ffi_release_key_refuses_the_test_registry() {
     if registry_key_is_test() {
         let slot = Slot::new();
         done(slot.load_snapshot(&snapshot("small"), VECTOR_DAY));
         assert!(slot.holds().snapshot);
         return;
     }
-    let no_key = Got::Refused(Refusal::Core(CoreError::NoRegistryKey));
+    let refused = |result: Got, case: &Json| {
+        assert!(matches!(result, Got::Refused(_)), "refused");
+        assert_ne!(
+            result,
+            Got::Refused(Refusal::Core(CoreError::NoRegistryKey)),
+            "a key is pinned"
+        );
+        if case.get("expect").get("ok").flag() {
+            assert_eq!(result, bad_signature());
+        }
+    };
     let slot = Slot::new();
     for case in kcr().get("snapshots").list() {
-        assert_eq!(
+        refused(
             got(slot.load_snapshot(&case.get("kcr_hex").hex(), VECTOR_DAY)),
-            no_key
+            case,
         );
     }
     assert_eq!(slot.holds(), HOME);
@@ -1432,7 +1447,7 @@ fn ffi_no_registry_key() {
         } else {
             ur("keepcrypt-proof", &cbor_bytes(&case.get("kcp1_hex").hex()))
         };
-        assert_eq!(got(slot.reveal_proof(&text, VECTOR_DAY)), no_key);
+        refused(got(slot.reveal_proof(&text, VECTOR_DAY)), case);
     }
     assert_eq!(slot.holds().stage, StageKind::Checking);
 }
@@ -2371,12 +2386,12 @@ fn ffi_wire_registry() {
         let slot = Slot::new();
         assert_eq!(
             slot.dispatch(wire::LOAD_SNAPSHOT, &dated(M5_DAY, &with_dice_50))[..],
-            [wire::REFUSED, 19]
+            [wire::REFUSED, 35]
         );
         checking(&slot, "dice-99-words12");
         assert_eq!(
             slot.dispatch(wire::REVEAL_PROOF, &dated(M5_DAY, clear.as_bytes()))[..],
-            [wire::REFUSED, 19]
+            [wire::REFUSED, 35]
         );
         return;
     }
@@ -3033,10 +3048,10 @@ fn ffi_wire_every_reply_fits_max_out() {
         let slot = Slot::new();
         let input = Zeroizing::new(setup(&slot));
         let reply = slot.dispatch(op, &input);
-        let refused = [wire::REFUSED, 19];
+        let refused = [wire::REFUSED, 35];
         let registry_op = matches!(op, wire::LOAD_SNAPSHOT | wire::REVEAL_PROOF);
         if registry_op && !registry {
-            assert_eq!(reply[..], refused, "op {op}: no registry key");
+            assert_eq!(reply[..], refused, "op {op}: not signed by the pinned key");
         } else {
             assert_eq!(reply.first(), Some(&wire::OK), "op {op}");
         }

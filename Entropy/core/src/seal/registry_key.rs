@@ -1,8 +1,8 @@
 //! The registry key a build pins (CLAUDE.md rule 10; docs/seal-watchonly-braille.md "Registry
 //! service spec"; tasks/todo.md, M1 Q3 and group 7).
 //!
-//! - Release builds pin no key until M9, so every snapshot and proof fails closed with
-//!   `NoRegistryKey` and only the typed go-ahead code works.
+//! - Release builds pin the production key (M9): the owner made it offline and gave its public half
+//!   on 2026-11-29. A snapshot or proof that key did not sign is refused.
 //! - Under the `test-registry` feature (which `test-sources` turns on, never the reverse), the key
 //!   is the public half of the Ed25519 key whose 32-byte seed is SHA-256("KCE/test/registry-key/v1"),
 //!   the key tools/verify/vectorgen.py signs vectors/kcr.json with. The key bytes and the marker
@@ -11,11 +11,10 @@
 //!   through it, so any linked artifact that can select the key holds the marker and the key's 32
 //!   bytes in one piece (a constant could be split into immediates or constant-pool chunks), and
 //!   the release scan (`scripts/banned-api-check.sh --artifact`) fails that artifact.
-//! - The choice between no key and the test key is the pure function `choose`, unit-tested both
-//!   ways. One key per release; rotation statements wait for M9.
-//! - `registry_key_is_test` answers from the feature, not from whether a key is pinned: once M9
-//!   pins the production key in release builds, they must still say false (review fix after
-//!   commit 18).
+//! - No key, a key that does not decode and a weak key all refuse: the pure function `choose`,
+//!   unit-tested. One key per release; a new key is a new release (registry/README.md, "Rotation").
+//! - `registry_key_is_test` answers from the feature, not from whether a key is pinned: release
+//!   builds pin the production key and say false (review fix after commit 18).
 
 use ed25519_dalek::VerifyingKey;
 
@@ -45,10 +44,18 @@ fn pinned_bytes() -> Option<[u8; 32]> {
     Some(*core::hint::black_box(&TEST_REGISTRY_KEY))
 }
 
-/// The key bytes this build pins: none until M9.
+/// The registry's production public key (the owner, 2026-11-29). Its private half is the owner's,
+/// made and kept offline; nothing in this repository has ever held it. Public.
+#[cfg(not(feature = "test-registry"))]
+const REGISTRY_KEY: [u8; 32] = [
+    0x0d, 0x39, 0xea, 0xb2, 0x54, 0x8c, 0xe1, 0x24, 0x5c, 0x40, 0x00, 0x96, 0xe8, 0x02, 0xe5, 0x98,
+    0x93, 0x04, 0x84, 0x23, 0x4c, 0x69, 0x45, 0xcd, 0xb8, 0xfa, 0x3c, 0xba, 0x8e, 0xb9, 0x9f, 0x45,
+];
+
+/// The key bytes this build pins: the production key.
 #[cfg(not(feature = "test-registry"))]
 fn pinned_bytes() -> Option<[u8; 32]> {
-    None
+    Some(REGISTRY_KEY)
 }
 
 /// No key is `NoRegistryKey`; so is a key that does not decode or is weak (small order), so a
@@ -141,12 +148,22 @@ mod tests {
         assert_eq!(&MARKER, b"KC_TEST_REGISTRY_DO_NOT_SHIP");
     }
 
-    // Two separate facts: no key is pinned (until M9), and the build is not a test build (always).
+    // Three separate facts: the production key is pinned and usable, it is neither test key, and
+    // the build is not a test build.
     #[cfg(not(feature = "test-registry"))]
     #[test]
-    fn a_release_build_pins_no_key() {
-        assert_eq!(pinned_bytes(), None);
-        assert!(matches!(pinned_key(), Err(CoreError::NoRegistryKey)));
+    fn a_release_build_pins_the_production_key() {
+        let key = hex(&serde_json::Value::from(
+            "0d39eab2548ce1245c400096e802e598930484234c6945cdb8fa3cba8eb99f45",
+        ));
+        assert_eq!(pinned_bytes().map(Vec::from), Some(key.clone()));
+        match pinned_key() {
+            Ok(pinned) => assert_eq!(pinned.as_bytes().to_vec(), key),
+            Err(e) => panic!("{e}"),
+        }
+        for name in ["test_registry", "other"] {
+            assert_ne!(pinned_bytes(), Some(key_bytes(name)), "{name}");
+        }
         assert!(!registry_key_is_test());
     }
 }
