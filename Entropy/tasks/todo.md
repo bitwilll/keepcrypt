@@ -21607,14 +21607,14 @@ schema and proxy config hold no IPs or codes. Owner, 2026-11-29: "merge, and sta
 it done": M8's merge once its head is green, and M9's plan approved as below. M9's own gate and merge still stop.
 Branch m9-registry. Formats: registry/README.md.
 
-- [ ] R1 registry/core: code to T, buckets, KCR1 and KCP1 building byte for byte as vectors/kcr.json (every valid
+- [x] R1 registry/core: code to T, buckets, KCR1 and KCP1 building byte for byte as vectors/kcr.json (every valid
       snapshot and proof rebuilt; every negative still refused by keepcrypt-core), log hashing, proof of work.
-- [ ] R2 registry/server: API, SQLite (schema test: no IP, user-agent, cookie or code column), replay rule, rate cap,
+- [x] R2 registry/server: API, SQLite (schema test: no IP, user-agent, cookie or code column), replay rule, rate cap,
       export and install, tiles; deploy config with access logs off and its test.
-- [ ] R3 registry/signer: offline sign, refuse any mismatch or going back, rotation.
-- [ ] R4 registry/web: checking page and offline checker app; Ed25519 and SHA-256 by WebCrypto alone; strict CSP and SRI;
+- [x] R3 registry/signer: offline sign, refuse any mismatch or going back, rotation.
+- [x] R4 registry/web: checking page and offline checker app; Ed25519 and SHA-256 by WebCrypto alone; strict CSP and SRI;
       go-ahead code and QR only for a verified no-match; no input box; vectors/kcr.json run against the page's code.
-- [ ] R5 CI: a registry workflow (fmt, clippy, test, deny, audit, vet, page tests), gate rules for registry/, two builds
+- [x] R5 CI: a registry workflow (fmt, clippy, test, deny, audit, vet, page tests), gate rules for registry/, two builds
       of the server equal.
 - [ ] R6 (part done, below) Duplicate-seed drill end to end against the local test registry: snapshot, website and offline checker, for the
       Pi (simulator), Android and iPhone builds with the test key; a collision report raises the count.
@@ -21625,9 +21625,9 @@ Branch m9-registry. Formats: registry/README.md.
   "registry's web address. : nocash.org/keepcryptdb, host this in vercel : nocash project. build nocash.org website if
   needed and under the directory path"; "add /nocash folder in github for registry in current git repository"; "also in
   future, give option in app to change registry website or link"; and how to make the production signing key.
-- [ ] R8 `nocash/` at the repository's root: a small nocash.org site and, under /keepcryptdb, the checking page, the latest
+- [x] R8 `nocash/` at the repository's root: a small nocash.org site and, under /keepcryptdb, the checking page, the latest
       signed snapshot, the checkpoint and the tiles. Static only.
-- [ ] R9 REGISTRY_ORIGIN = https://nocash.org/keepcryptdb in core, verify.py, the vectors, the apps' tests and the docs; the
+- [x] R9 REGISTRY_ORIGIN = https://nocash.org/keepcryptdb in core, verify.py, the vectors, the apps' tests and the docs; the
       page works under that path.
 - [ ] R10 (future, the owner's word; not M9) a setting in the apps for another registry address. The pinned key does not
       change with it, so another address can only answer with data that key signed, but QR links then lead elsewhere:
@@ -21667,6 +21667,19 @@ Node 24, nocash.org added; its one deployment is bitwilll/nocash's initial commi
   it is owed when registration opens (docs/registry-operator.md, "Opening registration").
 Owed by the owner: a key made and kept on a computer never online, its public half, then the two signatures of the first
 list; a server, if registration is to open.
+
+### M9 gate report (draft; docs/build-plan.md, the M9 row)
+| Gate item | State |
+| --- | --- |
+| A duplicated test seed is stopped by a loaded snapshot, the website and the offline checker, on every platform | MET with the test key. registry/drill/drill.mjs, 34 checks: the real server, signer and page, with keepcrypt-core's own session as the device. Each platform refuses the same seed from the same vectors: Pi simulator (gate.rs drill_12), Android (SnapshotDrillTest, API 34 and 36), iPhone (its snapshot and journey tests). Not shown: a phone or Pi loading a file this server exported; a real Pi |
+| Go-ahead codes and QRs reveal words only for clear seals | MET: the drill's clear seeds, another check's code and another seal's QR refused; registry/web's tests give a code and a QR for a verified no-match alone |
+| A collision report raises the count | MET: the drill, 1 to 2, and the owner's re-check from the next list shows 2 |
+| Schema and proxy config hold no IPs or codes | MET: server/tests/registry/schema.rs and deploy.rs; the drill reads every stored byte for the code, an address and an agent |
+CI at 949c826e (the code of 1ed43143 but the drill, its workflow step and docs): registry 46256505963, Entropy CI 46256505930, Android 46256505921 and Pi
+image 46256506022 green; iPhone 46256505909 and the final head's runs: to be filled in.
+Not done, and not in the gate: no production key (none made offline yet), so a release build pins none and refuses every list
+and proof, and the site carries no list; the site is not published; registration is closed, and the log-tile export is
+owed when it opens. Spec against site: the host keeps request logs (the owner's choice, 2026-11-29).
 
 ## M5b (part): Snake on both phones, and more Android screens
 
