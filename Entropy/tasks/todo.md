@@ -21514,6 +21514,16 @@ proven unable to reduce output entropy. Depends on M4.
   46218847449, Android 46218847530 (API 36's registry part, RecordingTest in it, 1316 s: the first green since
   cc06970a, after three red).
 
+- The owner's answers (2026-11-29): "yes start, i can t capture pi data, yes git ok": Docker Desktop may be started (and
+  Stage E); the owner cannot capture Pi data; lab data may live in git (vectors/entropy-lab/). So there is no data for
+  Stage C: HWRNG_BITS_PER_BYTE stays 4 and H stays 4 ("until lab data", CLAUDE.md), source 0x0003 stays at credit 0, and
+  M8's gate item "credits backed by `ea_non_iid` data" stays OPEN until someone captures on a Pi.
+- B1, NIST's tool run (2026-11-29, local, Docker arm64): tools/entropy-lab/container builds v1.1.8 at its pinned commit
+  (source archive by SHA-256). Against NIST's own refdata: truerand_8bit "Assessed min entropy: 7.233861455178495", equal;
+  biased-random-bytes 0.25774087100648113, equal; normal 4.10009578311033 (equal to 14 digits). `assess` over
+  NIST's truerand_8bit.bin as a stand-in for both files (not a capture; nothing of it is kept): "H 6.638405 bits a
+  byte", rc 0, 25 s, so both output patterns hold for v1.1.8's real output.
+
 ### Needed from the owner before each stage (Stage A needs nothing)
 1. Approval of this plan and of M7's gate (merge of PR bitwilll/keepcrypt#12).
 2. Hardware for B to D: an Infinite Noise TRNG and a USB hub, the Pi camera, an I2S microphone, an I2C IMU; which

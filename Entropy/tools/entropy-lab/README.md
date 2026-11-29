@@ -52,6 +52,13 @@ assessment needs. Repeat steps 2 and 3 in a cold and a warm room, and on other b
 
 ## 5. Assess
 
+From `Entropy/`, with Docker (the recipe pins every input; `assess` itself runs with no network):
+
+    docker build -t keepcrypt-entropy-lab:local tools/entropy-lab/container
+    docker run --rm --network none -v "$PWD/tools/entropy-lab:/tool:ro" -v /full/path/to/lab:/lab keepcrypt-entropy-lab:local python3 -I /tool/entropy_lab.py assess /lab --nist /opt/nist
+
+Or, with NIST's two programs built yourself:
+
     python3 -I entropy_lab.py assess lab --nist DIR
 
 `DIR` holds NIST's `ea_non_iid` and `ea_restart`, SP800-90B_EntropyAssessment v1.1.8, commit
