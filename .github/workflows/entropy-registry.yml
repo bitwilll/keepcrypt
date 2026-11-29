@@ -34,7 +34,8 @@ env:
 
 jobs:
   changes:
-    # As entropy-ci.yml's: did this PR or push change Entropy/ or an Entropy workflow? A pull
+    # As entropy-ci.yml's: did this PR or push change Entropy/, nocash/ (the registry's
+    # public site) or an Entropy workflow? A pull
     # request's checkout is its merge commit, whose first parent is the base branch; a push to main
     # compares with the commit main pointed to before. Event data reaches the script through env
     # only. A range that cannot be read (a new branch, a force push) counts as a change, so every
@@ -63,7 +64,7 @@ jobs:
           cd "$top"
           if [ "$EVENT" = pull_request ]; then base=HEAD^1; else base=$BEFORE; fi
           rc=0
-          git diff --quiet --no-renames "$base" HEAD -- Entropy/ '.github/workflows/entropy-*' 2>/dev/null || rc=$?
+          git diff --quiet --no-renames "$base" HEAD -- Entropy/ nocash/ '.github/workflows/entropy-*' 2>/dev/null || rc=$?
           case $rc in
             0) entropy=false ;;
             1) entropy=true ;;
@@ -135,7 +136,7 @@ jobs:
       - run: cargo vet --locked
 
   page:
-    # The checking page and the offline checker app (registry/web), with no package but Node itself: the
+    # The checking page and the offline checker app (registry/web) and nocash.org's site (nocash/), with no package but Node itself: the
     # newest Node 24 or later the runner image holds (module.stripTypeScriptTypes).
     name: registry page (node --test, two builds)
     needs: changes
@@ -153,8 +154,10 @@ jobs:
           echo "node $("$newest/bin/node" --version) at $newest"
           [ "$major" -ge 24 ]
           echo "$newest/bin" >> "$GITHUB_PATH"
-      - run: node --test
+      - run: node --test 'test/*.test.mjs'
         working-directory: Entropy/registry/web
+      - run: node --test 'test/*.test.mjs'
+        working-directory: nocash
 
   build-a:
     # One of two clean release builds of the server and the signer; registry result wants them equal.
