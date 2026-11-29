@@ -8,11 +8,8 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
-[[bin]]
-name = "drill_device"
-path = "src/main.rs"
-
-[dependencies]
+# A dev-dependency, so no build but the example's holds core or the test registry key.
+[dev-dependencies]
 keepcrypt-core.workspace = true
 
 [lints.rust]
