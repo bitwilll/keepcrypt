@@ -70,8 +70,8 @@ use crate::seed::{EmptyPassphraseSeed, seed_from_mnemonic_into};
 pub(crate) const SEAL_DOMAIN: &[u8] = b"KCE/v1/seal";
 /// The seal tag's domain tag.
 pub(crate) const SEAL_TAG_DOMAIN: &[u8] = b"KCE/v1/seal-tag";
-/// The registry origin in every URL a QR carries: a placeholder until M9 (tasks/todo.md, "Later").
-pub(crate) const REGISTRY_ORIGIN: &str = "https://registry.invalid";
+/// The registry address in every URL a QR carries (the owner, 2026-11-29; tasks/todo.md, M9 R9).
+pub(crate) const REGISTRY_ORIGIN: &str = "https://nocash.org/keepcryptdb";
 /// The re-check URL's path and fragment key, before T (Q6d).
 const RECHECK_PATH: &str = "/check#t=";
 /// Characters in a seal code: 130 bits at 5 bits each.
@@ -262,7 +262,7 @@ impl SealPublic {
         OKABE_ITO[usize::from(self.colour_index)]
     }
 
-    /// The online re-check QR: `https://registry.invalid/check#t=<64 lowercase hex>` until M9, with
+    /// The online re-check QR: `https://nocash.org/keepcryptdb/check#t=<64 lowercase hex>`, with
     /// no nonce, so a checker shows the registration count but never a go-ahead code.
     pub fn recheck_url(&self) -> &str {
         &self.recheck_url
@@ -453,7 +453,7 @@ mod tests {
         .expect("a seal");
         assert_eq!(
             public.recheck_url(),
-            "https://registry.invalid/check#t=2b8103c8dd64611df5c8c28b8fbf864a1005372f5da06a5777f92708ce79cb5c"
+            "https://nocash.org/keepcryptdb/check#t=2b8103c8dd64611df5c8c28b8fbf864a1005372f5da06a5777f92708ce79cb5c"
         );
         assert_eq!(public.bucket(), 0x2b810);
         assert_eq!(public.tag().bucket(), 0x2b810);

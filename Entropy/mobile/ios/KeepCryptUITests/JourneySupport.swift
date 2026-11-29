@@ -165,7 +165,7 @@ extension XCUIApplication {
     /// The privacy gate before a Protected screen, passed.
     func passGate(_ what: String) {
         on("privacy_gate", "the privacy gate before " + what)
-        press("pass_gate")
+        pressUntil(buttons["pass_gate"], "pass_gate before " + what, placed: true) { !self.element("privacy_gate").exists }
     }
 
     /// Whether effect holds within seconds, looked at every 0.1 s (a wait for the screen, not a sleep).
@@ -422,7 +422,7 @@ extension XCUIApplication {
         let detector = try XCTUnwrap(
             CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]))
         let text = try XCTUnwrap((detector.features(in: picture).first as? CIQRCodeFeature)?.messageString, "no QR read", file: file, line: line)
-        let pattern = try NSRegularExpression(pattern: "^https://registry\\.invalid/check#t=([0-9a-f]{64})&n=([0-9a-f]{16})$")
+        let pattern = try NSRegularExpression(pattern: "^https://nocash\\.org/keepcryptdb/check#t=([0-9a-f]{64})&n=([0-9a-f]{16})$")
         let match = try XCTUnwrap(pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)), "not a check request", file: file, line: line)
         let tag = String(text[try XCTUnwrap(Range(match.range(at: 1), in: text))])
         let nonce = String(text[try XCTUnwrap(Range(match.range(at: 2), in: text))])
@@ -433,8 +433,7 @@ extension XCUIApplication {
     func typeGoAhead() throws {
         let (tag, nonce) = try checkRequest()
         let code = goAheadCode(tag, nonce)
-        press("type_code")
-        on("code_entry", "the code entry")
+        pressTo("type_code", "code_entry")
         let shown = element("code")
         for (index, symbol) in code.enumerated() {
             pressUntil(buttons["key_" + String(symbol)], "the code's symbol \(index + 1)") {
@@ -455,10 +454,9 @@ extension XCUIApplication {
         for position in 1...count {
             let device = position > 12 ? 2 : 1
             if position == 13 {
-                press("next")
-                on("device_swap", "the device swap", file: file, line: line)
+                pressTo("next", "device_swap", file: file, line: line)
                 waitLabel("device_swap_text", "Words 13-24 go on device 2 of 2.", file: file, line: line)
-                press("continue")
+                pressTo("continue", "privacy_gate")
                 passGate("word 13")
                 on("words", "insert 13", file: file, line: line)
             }
@@ -472,8 +470,7 @@ extension XCUIApplication {
         if let expected {
             XCTAssertTrue(words == expected, "the inserts are not the seed's words (none printed)", file: file, line: line)
         }
-        press("start_readback")
-        on("readback_entry", "the read-back's entry", file: file, line: line)
+        pressTo("start_readback", "readback_entry", file: file, line: line)
         for (index, word) in words.enumerated() {
             let position = index + 1
             let device = position > 12 ? 2 : 1
@@ -481,13 +478,17 @@ extension XCUIApplication {
                 "readback_header", String(format: "Read back insert %02d \u{00B7} device %d of %d", position, device, devices),
                 file: file, line: line)
             letters(word, file: file, line: line)
-            pressEnabled("letters_done", file: file, line: line)
+            waitEnabled("letters_done", file: file, line: line)
+            pressUntil(buttons["letters_done"], "letters_done", placed: true, file: file, line: line) {
+                self.element("readback_matched").exists
+            }
             XCTAssertTrue(element("readback_matched").waitForExistence(timeout: 10), "insert \(position) matches", file: file, line: line)
-            press("readback_next")
+            pressUntil(buttons["readback_next"], "readback_next", placed: true, file: file, line: line) {
+                !self.element("readback_matched").exists
+            }
         }
         on("readback_done", "the read-back's end", file: file, line: line)
-        press("show_summary")
-        on("wallet", "the wallet summary", file: file, line: line)
+        pressTo("show_summary", "wallet", file: file, line: line)
         XCTAssertNotNil(element("fingerprint").label.range(of: "^[0-9a-f]{8}$", options: .regularExpression), "the fingerprint")
         return words
     }
@@ -496,16 +497,14 @@ extension XCUIApplication {
     /// screen, both questions answered on the letter pad, and Save answered by the Save hook (in memory, no
     /// file): "Backup verified", then the watch-only offer. The passphrase's eight words.
     func backupMadeAndSaved(verified: Bool = true, file: StaticString = #filePath, line: UInt = #line) throws -> [String] {
-        press("summary_next")
-        on("backup_offer", "the backup's offer", file: file, line: line)
-        press("make_backup")
+        pressTo("summary_next", "backup_offer", file: file, line: line)
+        pressTo("make_backup", "privacy_gate")
         passGate("the backup passphrase")
         on("backup_passphrase", "the backup passphrase", file: file, line: line)
         var words: [String] = []
         for page in 0..<2 {
             if page == 1 {
-                press("next")
-                waitLabel("passphrase_page", "Words 5-8 of 8", file: file, line: line)
+                pressToLabel("next", "passphrase_page", "Words 5-8 of 8", file: file, line: line)
             }
             let lines = element("kc_secret_passphrase_text").label.split(separator: "\n").map(String.init)
             XCTAssertEqual(lines.count, 4, "four words a page", file: file, line: line)
@@ -515,8 +514,7 @@ extension XCUIApplication {
                 words.append(String(text.dropFirst(number.count)))
             }
         }
-        press("passphrase_written")
-        on("backup_confirm", "the confirm", file: file, line: line)
+        pressTo("passphrase_written", "backup_confirm", file: file, line: line)
         for question in 1...2 {
             waitLabel("confirm_question", "Check your copy: question \(question) of 2", file: file, line: line)
             let heading = staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Which is word ")).firstMatch
@@ -531,13 +529,13 @@ extension XCUIApplication {
         press("hook_save")
         if verified {
             on("backup_verified", "Backup verified", timeout: 120, file: file, line: line)
-            press("backup_next")
+            pressTo("backup_next", "watch_offer", file: file, line: line)
         } else {
             on("save_failure", "the save's failure", timeout: 120, file: file, line: line)
             XCTAssertTrue(
                 element("save_failure").label.hasPrefix("Backup not saved: the file read back does not verify ("),
                 "the verify's refusal named", file: file, line: line)
-            press("skip_backup")
+            pressTo("skip_backup", "watch_offer", file: file, line: line)
         }
         on("watch_offer", "the watch-only offer", file: file, line: line)
         return words
@@ -557,20 +555,19 @@ extension XCUIApplication {
             pressEnabled("entry_done", file: file, line: line)
         }
         on("backup_check_result", "Backup OK", timeout: 120, file: file, line: line)
-        press("show_backup_words")
+        pressTo("show_backup_words", "privacy_gate")
         passGate("the backup's words")
         on("words", "the backup's insert 1", file: file, line: line)
         var read: [String] = []
         for position in 1...words.count {
-            if position > 1 { press("next") }
-            waitLabel("insert_header", String(format: "Insert %02d \u{00B7} device 1 of 1", position), file: file, line: line)
+            let header = String(format: "Insert %02d \u{00B7} device 1 of 1", position)
+            if position > 1 { pressToLabel("next", "insert_header", header, file: file, line: line) }
+            waitLabel("insert_header", header, file: file, line: line)
             read.append(element("kc_secret_insert_word").label)
         }
         XCTAssertTrue(read == words, "the checked backup holds the ceremony's words (none printed)", file: file, line: line)
-        press("backup_words_done")
-        on("backup_check_result", "back to the result", file: file, line: line)
-        press("backup_done")
-        on("home", "Home", file: file, line: line)
+        pressTo("backup_words_done", "backup_check_result", file: file, line: line)
+        pressTo("backup_done", "home", file: file, line: line)
     }
 
     /// The notice line above the start screens: why the session was wiped (Ceremony.swift's noticeLine).
@@ -580,10 +577,8 @@ extension XCUIApplication {
 
     /// From Home: a dice-only 12-word seed's dice, with rolls pressed (a session held from the start).
     func toDice(rolls: String = "", file: StaticString = #filePath, line: UInt = #line) {
-        press("dice_only_seed")
-        on("length", "Length", file: file, line: line)
-        press("words_12")
-        on("dice", "the dice", file: file, line: line)
+        pressTo("dice_only_seed", "length", file: file, line: line)
+        pressTo("words_12", "dice", file: file, line: line)
         if !rolls.isEmpty { rollFaces(rolls, file: file, line: line) }
     }
 
@@ -591,20 +586,16 @@ extension XCUIApplication {
     func checklistToFinish(twoDevices: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         on("checklist", "the checklist", file: file, line: line)
         XCTAssertEqual(element("two_devices").exists, twoDevices, "the checklist's devices line", file: file, line: line)
-        press("finish")
-        on("home", "Home after Finish", file: file, line: line)
+        pressTo("finish", "home", file: file, line: line)
     }
 
     /// From the wallet summary, every export skipped: the backup, watch-only and the registration, to the
     /// checklist.
     func skipExports(file: StaticString = #filePath, line: UInt = #line) {
-        press("summary_next")
-        on("backup_offer", "the backup's offer", file: file, line: line)
-        press("skip_backup")
-        on("watch_offer", "the watch-only offer", file: file, line: line)
-        press("skip_watch_only")
-        on("register_offer", "the registration's offer", file: file, line: line)
-        press("skip_registration")
+        pressTo("summary_next", "backup_offer", file: file, line: line)
+        pressTo("skip_backup", "watch_offer", file: file, line: line)
+        pressTo("skip_watch_only", "register_offer", file: file, line: line)
+        pressTo("skip_registration", "checklist", file: file, line: line)
     }
 }
 #endif

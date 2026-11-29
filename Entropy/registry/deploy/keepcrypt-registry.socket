@@ -1,0 +1,12 @@
+# The registry server's only way in: a Unix socket the reverse proxy's group may open.
+[Unit]
+Description=KeepCrypt registry socket
+
+[Socket]
+ListenStream=/run/keepcrypt-registry/registry.sock
+SocketUser=root
+SocketGroup=www-data
+SocketMode=0660
+
+[Install]
+WantedBy=sockets.target

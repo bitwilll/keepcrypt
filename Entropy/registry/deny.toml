@@ -1,0 +1,95 @@
+# cargo-deny 0.20 policy for the registry's own workspace (registry/core, server, signer). Run in registry/:
+# cargo deny --locked check. The device workspace's policy is ../deny.toml; the network crates this one
+# needs (tokio, mio, hyper, axum) are banned there.
+
+[graph]
+# No target filter, and every feature: as ../deny.toml.
+all-features = true
+
+[advisories]
+unsound = "all"
+yanked = "deny"
+unmaintained = "none"
+ignore = []
+
+[licenses]
+# No licence beyond ../deny.toml's. CC0-1.0 and MITNFA come only with keepcrypt-core, a dev-dependency.
+allow = ["MIT", "Apache-2.0", "CC0-1.0", "MITNFA", "Unicode-3.0", "BSD-3-Clause"]
+unused-allowed-license = "deny"
+exceptions = []
+include-dev = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [
+    # No RNG. getrandom may come only with keepcrypt-core, which only the tests use.
+    { crate = "getrandom", wrappers = ["keepcrypt-core"] },
+    "rand",
+    "rand_core",
+    "rand_chacha",
+    "rand_xoshiro",
+    "rand_xorshift",
+    "rand_pcg",
+    "rand_hc",
+    "rand_isaac",
+    "fastrand",
+    "oorandom",
+    "nanorand",
+    "tinyrand",
+    "turborand",
+    "ahash",
+    "foldhash",
+    "uuid",
+    # No HTTP client and no TLS stack: the server answers a local socket and asks nobody.
+    "reqwest",
+    "ureq",
+    "curl",
+    "isahc",
+    "attohttpc",
+    "minreq",
+    "hyper-rustls",
+    "hyper-tls",
+    "native-tls",
+    "openssl",
+    "openssl-sys",
+    "rustls",
+    "ring",
+    "aws-lc-rs",
+    "boring",
+    "h2",
+    "quinn",
+    "tungstenite",
+    "hickory-resolver",
+    # No logging, metrics, tracing or analytics.
+    "log",
+    "tracing",
+    "tracing-core",
+    "slog",
+    "env_logger",
+    "metrics",
+    "prometheus",
+    "opentelemetry",
+    "sentry",
+    "sentry-core",
+    "posthog-rs",
+    "tower-http",
+    # No accounts, cookies or sessions.
+    "cookie",
+    "axum-extra",
+    "tower-sessions",
+    "jsonwebtoken",
+]
+
+# The server's HTTP and runtime crates resolve with exactly these features.
+[[bans.features]]
+crate = "axum"
+exact = true
+allow = ["http1", "tokio"]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

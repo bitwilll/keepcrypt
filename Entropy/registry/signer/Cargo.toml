@@ -1,0 +1,39 @@
+[package]
+name = "kcr-signer"
+description = "KeepCrypt registry signer: checks and signs the daily export on an offline computer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+kcr-core.workspace = true
+ed25519-dalek.workspace = true
+base64ct.workspace = true
+thiserror.workspace = true
+# Only for its re-export of zeroize.
+sha2.workspace = true
+
+[dev-dependencies]
+keepcrypt-core.workspace = true
+serde_json = { workspace = true, features = ["std"] }
+
+# The workspace's table, but print_stdout is deny, not forbid: `public` prints the
+# public key, under the crate's one #[expect].
+[lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "forbid"
+
+[lints.clippy]
+disallowed_methods = "forbid"
+let_underscore_must_use = "forbid"
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+print_stdout = "deny"
+print_stderr = "forbid"
+dbg_macro = "forbid"
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
+todo = "forbid"
+unimplemented = "forbid"

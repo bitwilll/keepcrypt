@@ -61,7 +61,7 @@ const QUOTA_SECONDS: u64 = 3;
 /// Long enough for usb-insert to look for the stick once more (every 100 ms).
 const STICK_SECONDS: u64 = 1;
 /// The registry origin of the QR URLs until M9.
-const ORIGIN: &str = "https://registry.invalid";
+const ORIGIN: &str = "https://nocash.org/keepcryptdb";
 /// The BIP39 passphrase `dice_24_code` types: letters of both cases, a digit and a sign, on all
 /// three pages of the ASCII grid.
 const BIP39_PASSPHRASE: &str = "Tr3zor!";
@@ -2905,9 +2905,9 @@ fn the_review_page_shows_each_screens_first_drawn_capture_the_specimen_and_each_
     // (reveal-d); the specimen; each scenario's first capture of every QR code it keeps a string
     // for; each row numbered as in the index, its copy named after its scenario; and a string
     // beside each QR code drawn as is, escaped, never beside a placeholder.
-    let check_one = "https://registry.invalid/check#t=0a&n=0b";
-    let check_two = "https://registry.invalid/check#t=1a&n=1b";
-    let report = "https://registry.invalid/register#c=MADEUPSEALCODE";
+    let check_one = "https://nocash.org/keepcryptdb/check#t=0a&n=0b";
+    let check_two = "https://nocash.org/keepcryptdb/check#t=1a&n=1b";
+    let report = "https://nocash.org/keepcryptdb/register#c=MADEUPSEALCODE";
     let row = |scenario: &'static str, number: usize, id: ScreenId, placeholder: bool, qr| {
         let qr: Option<&str> = qr;
         (
@@ -2949,7 +2949,7 @@ fn the_review_page_shows_each_screens_first_drawn_capture_the_specimen_and_each_
         ),
         (
             "<tr><td>4</td><td>one</td><td>4</td><td>seal-qr</td>",
-            Some("https://registry.invalid/check#t=0a&amp;n=0b"),
+            Some("https://nocash.org/keepcryptdb/check#t=0a&amp;n=0b"),
             "one-004-seal-qr.png",
         ),
         (
@@ -2959,7 +2959,7 @@ fn the_review_page_shows_each_screens_first_drawn_capture_the_specimen_and_each_
         ),
         (
             "<tr><td>8</td><td>two</td><td>4</td><td>seal-qr</td>",
-            Some("https://registry.invalid/check#t=1a&amp;n=1b"),
+            Some("https://nocash.org/keepcryptdb/check#t=1a&amp;n=1b"),
             "two-004-seal-qr.png",
         ),
         (

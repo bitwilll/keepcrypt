@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+<meta name="description" content="The public KeepCrypt registry: a list of one-way seal tags, to find out whether two wallets were made from one seed.">
+<title>nocash.org - the KeepCrypt registry</title>
+<link rel="icon" href="/keepcryptdb/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{STYLE}}" integrity="{{STYLE_INTEGRITY}}">
+</head>
+<body>
+<header>
+<p class="brand">nocash.org</p>
+</header>
+<main>
+<h1>The KeepCrypt registry</h1>
+<p class="lead">A public list that can show when two Bitcoin wallets were made from the same seed.</p>
+
+<section class="state" aria-labelledby="state">
+<h2 id="state">Where this stands</h2>
+<ul>
+<li><strong>Pre-release.</strong> KeepCrypt has no released version. Do not use it for real funds.</li>
+<li><strong>Not yet audited.</strong> No independent security audit has been done.</li>
+{{STATE}}
+</ul>
+</section>
+
+<section aria-labelledby="what">
+<h2 id="what">What it is</h2>
+<p>KeepCrypt is an open-source Bitcoin seed generator. From each seed it makes a seal: a small picture and a one-way tag. The registry lists the tags of seals their owners chose to register, with a count of how many times each was registered. It holds no words, keys, addresses or accounts, and a tag cannot be turned back into a seed.</p>
+<p>A new wallet’s seal can be looked up before its words are ever shown. If the seal is already there, the seed is not unique and the device destroys it unseen.</p>
+<p><a class="action" href="/keepcryptdb/">Open the checking page</a></p>
+</section>
+
+<section aria-labelledby="proves">
+<h2 id="proves">What a check proves</h2>
+<p><strong>A match</strong> means that someone registered the same seal, or that you registered yours before. Two people with the same seed is a sign of a badly broken generator.</p>
+<p><strong>No match</strong> means only that no one had registered this seal by the date shown. It does not prove that a seed is strong, that a device is honest or that its randomness was good. A generator with 72 bits of randomness would never be caught this way.</p>
+</section>
+
+<section aria-labelledby="words">
+<h2 id="words">It never asks for seed words</h2>
+<p>No page here asks for seed words, a passphrase or a private key, and none has a box to type them in. If a page that looks like this one asks, it is not this one: close it.</p>
+</section>
+
+<section aria-labelledby="privacy">
+<h2 id="privacy">What is kept about you</h2>
+<p>A check downloads the whole list and looks in it on your own device, so no part of your seal is sent. These pages set no cookies, hold no accounts, use no analytics and load nothing from anyone else.</p>
+<p>We keep nothing about visitors. The company that hosts these pages handles your address and keeps request logs, as any host does. They can show that you visited, not which seal you checked.</p>
+</section>
+
+<section aria-labelledby="source">
+<h2 id="source">Source</h2>
+<p>Everything here is built from public source: <a href="https://github.com/bitwilll/keepcrypt">github.com/bitwilll/keepcrypt</a>. The hash of each file of the checking page is in <a href="/keepcryptdb/dist-manifest.json">its file list</a>.</p>
+</section>
+</main>
+</body>
+</html>

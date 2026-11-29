@@ -4482,7 +4482,7 @@ KNOWN_ANSWER_FILES = {
 }
 # The urls group is tied to the URL grammar (Q6d) applied to seal.json's vector 1: core's REGISTRY_ORIGIN
 # (core/src/seal.rs) until M9, then /check#t=<T>, &n=<n> and /register#c=<the code without dashes>.
-KNOWN_ANSWER_ORIGIN = "https://registry.invalid"
+KNOWN_ANSWER_ORIGIN = "https://nocash.org/keepcryptdb"
 # The run group (tasks/todo.md, M2 group 7) holds these agreement.json ceremonies: the first 12-word Mixed Pi and
 # the first 24-word DiceOnly Phone case. Each stdout line that the case's expect fixes is tied to it (core compares
 # expect, group 6); the other lines are tied to the copies here, held apart from verify.py's render: the banner

@@ -124,10 +124,10 @@ fn the_code_reveals_the_words_and_a_typo_keeps_the_session() {
     assert_eq!(sealed.seal().seal_id(), text(&v["seal_id"]));
     assert_eq!(
         sealed.seal().recheck_url(),
-        format!("https://registry.invalid/check#t={tag}")
+        format!("https://nocash.org/keepcryptdb/check#t={tag}")
     );
     let checking = sealed.start_check().expect("checking");
-    let url = format!("https://registry.invalid/check#t={tag}&n=0001020304050607");
+    let url = format!("https://nocash.org/keepcryptdb/check#t={tag}&n=0001020304050607");
     assert_eq!(checking.check_request().url(), url);
     assert_eq!(checking.seal().tag().to_hex(), tag);
     let checking = retried(
@@ -168,7 +168,7 @@ fn collision_evidence_wipes_the_seed_and_the_report_holds_its_code() {
         assert_eq!(
             report.url(),
             format!(
-                "https://registry.invalid/register#c={}",
+                "https://nocash.org/keepcryptdb/register#c={}",
                 text(&v["seal_code_hashed"])
             )
         );

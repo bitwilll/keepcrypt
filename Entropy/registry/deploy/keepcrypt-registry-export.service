@@ -1,0 +1,43 @@
+# The daily export. One run makes /var/lib/keepcrypt-registry/export/, for the operator to carry to the
+# offline signer; a directory left from before must be moved away first (nothing is overwritten).
+[Unit]
+Description=KeepCrypt registry export
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/kcr-server export --data /var/lib/keepcrypt-registry /var/lib/keepcrypt-registry/export
+StandardInput=null
+# No network: the server has only the socket it is given, and the operator's commands have none.
+User=keepcrypt-registry
+DynamicUser=yes
+StateDirectory=keepcrypt-registry
+StateDirectoryMode=0700
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+LimitCORE=0
+StandardOutput=null
+# Only why a command or a start failed: one fixed word, nothing of any request.
+StandardError=journal
