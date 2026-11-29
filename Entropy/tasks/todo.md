@@ -21480,6 +21480,11 @@ proven unable to reduce output entropy. Depends on M4.
   Proof (local): keepcrypt-pi 134 and 69 passed (5 new); the Pi target's clippy, all targets, clean here for the first
   time (a stub C compiler, for checking alone: `cargo clippy` never links); banned-API gate clean (546 files);
   --os-config clean; kconfig.sh --selftest 6 passed. Not yet: any run on real parts.
+- CI at e24f67d7 (2026-11-29): Entropy CI 46202392608 green. Pi image 46202392622 failed as foretold, both legs with one
+  hit each, "Kconfig: ... differs from pi/os/expected/linux.config", and the same 329-line diff (a = b): only "is not
+  set" lines and headings added, no option on beyond I2C, I2C_BOARDINFO, I2C_CHARDEV, I2C_HELPER_AUTO and I2C_BCM2835,
+  which the file had, so no further forbidden line is needed. The diff is applied as printed (`patch`; the result's own
+  diff equals it byte for byte); --os-config clean.
 - B1 (part, 2026-11-29): tools/entropy-lab/entropy_lab.py (one file, Python 3.9 standard library): `capture` (1,000,000
   raw bytes), `restart-row` (the first 1,000 of a boot; a second row of one boot is refused by its boot id),
   `restart-join` (exactly 1,000 whole rows of 1,000 different boots) and `assess` (NIST's two tools, refused unless
