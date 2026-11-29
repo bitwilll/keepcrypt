@@ -21636,7 +21636,15 @@ the spec and the gate say no IP logs. So: static files there, checks answered fr
 seal, not even its prefix, is sent), and registration, the one request that carries a code, on a host of the owner's
 running registry/deploy. The spec's "no IP logs" line is then true of registration and not of downloads: the docs must say
 so; the owner's decision is asked for before anything is public.
-Owed by the owner: the production key made offline and its public half; a host for registration; Vercel access. Until
+The owner's answer (2026-11-29), to "is it OK that the site says the hosting company handles visitors' IP addresses":
+"no do not handle visitor's ip". Vercel, like any host, receives every visitor's address and keeps request logs of its
+own, which no setting of ours turns off, and a page there may not say otherwise. So nothing is published there:
+nocash/vercel.json has git.deploymentEnabled false (a test holds it), so a merge to main deploys nothing. The way that
+keeps the owner's word is a server of the owner's with registry/deploy (no access log, no error log, no forwarded
+header), which also makes registration possible; a server still receives an address to answer it, and keeps none.
+Vercel as it stands (the owner's earlier words): project nocash linked to bitwilll/keepcrypt, Root Directory nocash,
+Node 24, nocash.org added; its one deployment is bitwilll/nocash's initial commit (LICENSE, README).
+Owed by the owner: the production key made offline and its public half; a server. Until
 the key, release builds pin no key and fail closed.
 
 ## Review

@@ -93,7 +93,7 @@ test('the committed configuration and data build as they are, and the site claim
 test('vercel.json: no install, Node’s build, no redirects, and the rewrites of the page’s paths', () => {
   assert.deepEqual(
     Object.keys(vercel).sort(),
-    ['buildCommand', 'cleanUrls', 'framework', 'headers', 'installCommand', 'outputDirectory', 'rewrites'],
+    ['buildCommand', 'cleanUrls', 'framework', 'git', 'headers', 'installCommand', 'outputDirectory', 'rewrites'],
   );
   assert.deepEqual([vercel.framework, vercel.installCommand, vercel.buildCommand, vercel.outputDirectory], [null, '', 'node build.mjs', 'public']);
   // Neither cleanUrls nor trailingSlash: each would answer some path with a redirect.
@@ -287,4 +287,9 @@ test('a configuration a static host cannot serve fails the build', async () => {
   await bad({ register: '' }, /takes no registration/);
   await bad({ base: '' }, /base is not/);
   await bad({ register: 'https://r.example' }, /Content-Security-Policy is not/);
+});
+
+test('nothing is deployed by a push: the owner decides (2026-11-29, no visitor addresses handled)', () => {
+  const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.deepEqual(config.git, { deploymentEnabled: false });
 });
