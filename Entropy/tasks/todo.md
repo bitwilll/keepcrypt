@@ -21546,6 +21546,31 @@ proven unable to reduce output entropy. Depends on M4.
 - Found, not of M8: scripts/android-local.sh --selftest (not in CI) fails 3 cases, its adb stub having no `am kill` or
   `pidof` since M7's KillTest; its run lists lacked RecordingTest too, added here with ExtraRefusedTest.
 
+### Proposal for the owner (2026-11-29): the Pi camera, the TRNG and the bench image. Nothing here is done.
+Facts read from the pinned kernel (2569533d6c33) and the makers' pages; what was not found is said so.
+- **P1, the Pi camera (OV5647): what it would change.** Rule 8 and the Process rules: `/dev/video0`, read only, only once
+  the switch is on. Kernel, now forbidden: MEDIA_SUPPORT with VIDEO_DEV, MEDIA_CAMERA_SUPPORT, VIDEO_OV5647 and
+  VIDEO_BCM2835_UNICAM_LEGACY (which select MEDIA_CONTROLLER, VIDEO_V4L2_SUBDEV_API, V4L2_FWNODE and
+  VIDEOBUF2_DMA_CONTIG), and very likely I2C_MUX with its pinctrl mux (ov5647-overlay.dts puts the sensor on i2c_csi_dsi,
+  behind i2c0mux; forbidden with the I2C node). Boot: the sensor is a device-tree overlay, and config.txt may hold no dtoverlay and the boot
+  list no overlay, so it becomes a patch to the Zero's device tree. Code: no new crate and no unsafe for the frames if
+  read(2) works (unicam's io_modes hold VB2_READ; the default mode is 640x480 raw Bayer), unproven without the part.
+  The go-ahead QR needs more: a QR decoder crate on the Pi, parsing whatever is held to the lens (rule 11: a new
+  dependency). What it gives: an uncredited extra, and a QR instead of typing the 8-character go-ahead code.
+- **P2, the Infinite Noise TRNG: what it would change.** It is an FT240X (0403:6015) driven in synchronous bitbang mode
+  through libftdi; the kernel's ftdi_sio gives a serial port and no such mode, so it needs raw USB from our process:
+  `/dev/bus/usb/*` in rule 8 (a pattern over every USB device) and a USB crate (rule 11; a new dependency with unsafe
+  code). 0.864 bits of entropy a raw bit by design (log2 1.82), the maker says. Current sale not confirmed (the maker
+  says it "will soon be produced (again)"). OneRNG looked simpler (a USB serial device) but its raw-mode commands, USB
+  ids and price were not found; ChaosKey is out of production. Until `ea_non_iid` data exists its credit is 0, so today it
+  would add nothing the device counts.
+- **P3, the bench image (B2).** Its tests (reboots, scrypt's peak, the hwrng rate, a forced crash) need someone to run a
+  Pi; the owner cannot capture now.
+- **Recommended:** defer P1, P2 and P3 to a later "M8b", taken up when there is a person with a Pi and the parts; leave
+  MEDIA_SUPPORT, USB_SERIAL and I2C_MUX forbidden; close M8 on A, D's I2C sensors, E1 and B1, with the gate's data item
+  open by name. The shipped device then stays smaller, and no security property waits on any of the three: the dice,
+  getrandom and the tested hwrng carry the seed.
+
 ### Needed from the owner before each stage (Stage A needs nothing)
 1. Approval of this plan and of M7's gate (merge of PR bitwilll/keepcrypt#12).
 2. Hardware for B to D: an Infinite Noise TRNG and a USB hub, the Pi camera, an I2S microphone, an I2C IMU; which
