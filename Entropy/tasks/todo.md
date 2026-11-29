@@ -21668,7 +21668,7 @@ the key, release builds pin no key and fail closed.
 ## M5b (part): Snake on both phones, and more Android screens
 
 The owner (2026-11-29): the apps lack Snake (Q61's M5b, never started, and left out of my list of what remained), the gyro
-and the microphone ("same for iphone app"); test phone: Galaxy S25 Ultra, "lattest version" (exact version asked for);
+and the microphone ("same for iphone app"); test phone: Galaxy S25 Ultra, "android 17, one ui 9" (API 37; CI runs 34 and 36);
 "make it compatible wiht othe randroid adn screens too". Branch m5b-games. Motion runs by itself on Device entropy;
 the microphone and camera are M8's, newer than the owner's APK.
 - [ ] S1 Snake on Android and iPhone, op GAME_RANDOM, the gate's rules for it.
