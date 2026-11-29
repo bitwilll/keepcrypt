@@ -600,16 +600,57 @@ class CaptureTest {
      */
     @Test
     fun everyScreenIsLaidOutOnA412DpPhone() {
-        try {
-            shell("wm size $PHONE_SIZE")
-            shell("wm density $PHONE_DENSITY")
-            probe("the window manager: " + Capture.shellText("wm size").replace('\n', ' ') + "; " + Capture.shellText("wm density").replace('\n', ' '))
+        onDisplay(PHONE_SIZE, PHONE_DENSITY) {
             layoutWalk("412 dp")
             pass("every screen laid out on a 412 dp phone ($PHONE_SIZE at density $PHONE_DENSITY): $LAID_OUT")
+        }
+    }
+
+    /** S2: the screens people own (tasks/todo.md), each at font scale 1 and 2 (walkedOn). Galaxy S25 Ultra: 384x832 dp. */
+    @Test
+    fun everyScreenIsLaidOutOnAnS25Ultra() = walkedOn("S25 Ultra", "1080x2340", "450")
+
+    /** A small phone, 320x569 dp. */
+    @Test
+    fun everyScreenIsLaidOutOnASmallPhone() = walkedOn("small phone", "640x1138", "320")
+
+    /** A tall narrow phone, 360x880 dp. */
+    @Test
+    fun everyScreenIsLaidOutOnATallPhone() = walkedOn("tall phone", "1080x2640", "480")
+
+    /** A foldable closed, 344x882 dp. */
+    @Test
+    fun everyScreenIsLaidOutOnAClosedFoldable() = walkedOn("foldable closed", "904x2316", "420")
+
+    /** A foldable open, 690x829 dp. */
+    @Test
+    fun everyScreenIsLaidOutOnAnOpenFoldable() = walkedOn("foldable open", "1812x2176", "420")
+
+    /** A tablet upright, 800x1280 dp. */
+    @Test
+    fun everyScreenIsLaidOutOnATabletUpright() = walkedOn("tablet upright", "1600x2560", "320")
+
+    /** A tablet on its side, 1280x800 dp (from Android 16, a large screen ignores the portrait lock). */
+    @Test
+    fun everyScreenIsLaidOutOnATabletOnItsSide() = walkedOn("tablet on its side", "2560x1600", "320")
+
+    /** block with the window manager set to size px at density, both put back however it ends. */
+    private fun onDisplay(size: String, density: String, block: () -> Unit) {
+        try {
+            shell("wm size $size")
+            shell("wm density $density")
+            probe("the window manager: " + Capture.shellText("wm size").replace('\n', ' ') + "; " + Capture.shellText("wm density").replace('\n', ' '))
+            block()
         } finally {
             shell("wm density reset")
             shell("wm size reset")
         }
+    }
+
+    /** The layout walk (layoutWalk) on a screen of size px at density, at font scale 1 and at 2. */
+    private fun walkedOn(what: String, size: String, density: String) = onDisplay(size, density) {
+        for (scale in listOf(1.0f, FONT_SCALE)) atFontScale(scale, "$what at font scale $scale")
+        pass("every screen laid out on a $what ($size at density $density) at font scale 1.0 and $FONT_SCALE: $LAID_OUT")
     }
 
     /**
@@ -620,14 +661,19 @@ class CaptureTest {
      */
     @Test
     fun everyScreenIsLaidOutAtFontScale2() {
+        atFontScale(FONT_SCALE, "font scale $FONT_SCALE")
+        pass("every screen laid out at font scale $FONT_SCALE at CI's window: $LAID_OUT")
+    }
+
+    /** The layout walk with the system's font scale set, each screen judged once its activity has it; put back after. */
+    private fun atFontScale(scale: Float, what: String) {
         val before = shellText("settings get system font_scale")
         try {
-            shell("settings put system font_scale $FONT_SCALE")
+            shell("settings put system font_scale $scale")
             probe("the font scale: " + shellText("settings get system font_scale") + " (it was $before)")
-            layoutWalk("font scale $FONT_SCALE") { activity, name ->
-                waitUntil("$name at font scale $FONT_SCALE") { onMain { abs(activity.resources.configuration.fontScale - FONT_SCALE) < 0.01f } }
+            layoutWalk(what) { activity, name ->
+                waitUntil("$name at font scale $scale") { onMain { abs(activity.resources.configuration.fontScale - scale) < 0.01f } }
             }
-            pass("every screen laid out at font scale $FONT_SCALE at CI's window: $LAID_OUT")
         } finally {
             shell("settings put system font_scale " + if (before == "null") "1.0" else before)
         }
