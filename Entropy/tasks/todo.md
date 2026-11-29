@@ -21700,11 +21700,16 @@ The owner (2026-11-29): the apps lack Snake (Q61's M5b, never started, and left 
 and the microphone ("same for iphone app"); test phone: Galaxy S25 Ultra, "android 17, one ui 9" (API 37; CI runs 34 and 36);
 "make it compatible wiht othe randroid adn screens too". Branch m5b-games. Motion runs by itself on Device entropy;
 the microphone and camera are M8's, newer than the owner's APK.
-- [ ] S1 Snake on Android and iPhone, op GAME_RANDOM, the gate's rules for it.
-- [ ] S2 Android screens: every screen checked at a small phone, the S25 Ultra's size, a tall narrow phone, a foldable open and
+- [x] S1 Snake on Android and iPhone, op GAME_RANDOM, the gate's rules for it.
+- [x] S2 Android screens: every screen checked at a small phone, the S25 Ultra's size, a tall narrow phone, a foldable open and
       closed, a tablet upright and on its side, each at font scale 1 and 2: no control off the screen or overlapped, the
       bottom actions reachable, words whole. Fix what fails. On Android 16 and later a large screen ignores the portrait
       lock (targetSdk 37), so the tablet on its side is a real case.
+- Proof of S1: e176399a, Entropy CI 46267856105, Android 46267855990, Pi image 46267855976, iPhone 46267855985, all green.
+- Proof of S2: all seven sizes pass on kc37 at both scales (local); at 4f25d847 both capture jobs green in CI, 23 and 24 of their 29
+  minutes (Android 46282090124; attempt 1's API 34 test-registry job was cancelled in setup by a slow runner, rerun whole), Entropy CI
+  46282090115, Pi image 46282090123. Its iPhone run and main's after M9 each lost a bare tap in TwentyFourWordJourneyUITests, at
+  different steps; the journeys' presses are now classified by their effect.
 - The oldest Android stays 14 (minSdk 34, the owner's Q84): below it the words cannot be marked data-sensitive, so any
   app with accessibility access could read them. The owner (2026-11-29): "no, older android dont support".
 Not in this part: Tetris (phones and Pi), "Verify another device's ceremony".
