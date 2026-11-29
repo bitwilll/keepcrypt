@@ -21677,7 +21677,7 @@ the microphone and camera are M8's, newer than the owner's APK.
       bottom actions reachable, words whole. Fix what fails. On Android 16 and later a large screen ignores the portrait
       lock (targetSdk 37), so the tablet on its side is a real case.
 - The oldest Android stays 14 (minSdk 34, the owner's Q84): below it the words cannot be marked data-sensitive, so any
-  app with accessibility access could read them. Going lower is the owner's decision.
+  app with accessibility access could read them. The owner (2026-11-29): "no, older android dont support".
 Not in this part: Tetris (phones and Pi), "Verify another device's ceremony".
 
 ## Review
