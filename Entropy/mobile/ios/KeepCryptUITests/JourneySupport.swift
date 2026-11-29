@@ -422,7 +422,7 @@ extension XCUIApplication {
         let detector = try XCTUnwrap(
             CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]))
         let text = try XCTUnwrap((detector.features(in: picture).first as? CIQRCodeFeature)?.messageString, "no QR read", file: file, line: line)
-        let pattern = try NSRegularExpression(pattern: "^https://registry\\.invalid/check#t=([0-9a-f]{64})&n=([0-9a-f]{16})$")
+        let pattern = try NSRegularExpression(pattern: "^https://nocash\\.org/keepcryptdb/check#t=([0-9a-f]{64})&n=([0-9a-f]{16})$")
         let match = try XCTUnwrap(pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)), "not a check request", file: file, line: line)
         let tag = String(text[try XCTUnwrap(Range(match.range(at: 1), in: text))])
         let nonce = String(text[try XCTUnwrap(Range(match.range(at: 2), in: text))])

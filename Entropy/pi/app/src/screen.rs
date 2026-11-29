@@ -1035,7 +1035,7 @@ mod tests {
             size(Element::public(Point::zero(), seal)),
             Size::new(192, 214)
         );
-        let qr = Item::Qr("https://registry.invalid/c".into());
+        let qr = Item::Qr("https://nocash.org/keepcryptdb/c".into());
         assert_eq!(
             size(Element::public(Point::zero(), qr)),
             Size::new(216, 216)

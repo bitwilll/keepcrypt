@@ -230,3 +230,43 @@ scripts that read the changed one (grep for its name and its markers) and run th
   scripts read the changed file.
 - **Rule:** the push checks hold every script CI's lint and gates jobs run; a new CI script step is added to them in the
   same change.
+
+## 2026-11-29: a key pinned before asking where it was made
+
+- **Mistake:** I pinned the first public half the owner sent (4cc05efc) and wrote in the source that its private half was
+  made and kept offline; both were made on an online Mac. My check of the second key ran a script that held the first
+  key's bytes and ignored its argument, so it checked nothing.
+- **Root cause:** a key's mathematics (canonical, prime order) was checked and its origin, the thing that matters, taken
+  from my own instructions; and I read the script's result without reading what it had checked.
+- **Rule:** before a production key is pinned, the owner is asked in words where it was made and where it has been since,
+  and the source says only what was answered. A check prints the input it checked.
+
+## 2026-11-29: the iPhone's UI tests kept the old registry address
+
+- **Mistake:** M9 R9 changed the registry's address everywhere but JourneySupport.swift's check-request pattern, and all six
+  iPhone journeys that read the check QR failed in CI (run 46256505909), one cause.
+- **Root cause:** I searched for the address as plain text; the pattern spells it with an escaped dot. The local runs were the
+  unit tests alone, which do not hold it.
+- **Rule:** when a constant changes, search for its parts (here "invalid" beside "registry"), escaped forms too, and run
+  locally at least one test of each kind that reads it, the UI tests included, before the push.
+
+## 2026-11-29: several CI watches used up GitHub's API limit
+
+- **Mistake:** I ran a polling loop for each CI run, and together they exhausted the account's API limit; their errors then read
+  like failures.
+- **Root cause:** each loop was started for its own run, with no count of what was already polling.
+- **Rule:** one slow watch (five minutes or more) covers every run; an API error is not a result.
+
+## 2026-11-29: key commands offered with a Run button
+
+- **Mistake:** I gave the offline key's commands in shell-tagged blocks; the app adds a Run button to those, and they ran on the
+  owner's online Mac.
+- **Root cause:** I wrote for the offline computer without asking what the app does with the block on this one.
+- **Rule:** a command that must not run on this computer is never in a shell-tagged block.
+
+## 2026-11-29: "verified" read as "resolves"
+
+- **Mistake:** I told the owner that merging would put nocash.org online because Vercel lists the domain as verified; its DNS
+  answered SERVFAIL.
+- **Root cause:** one system's word about ownership was taken for the state of another, and no lookup was made.
+- **Rule:** before saying an address will work, look it up.

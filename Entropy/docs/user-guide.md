@@ -236,6 +236,10 @@ The check then runs on the device by itself.
 - **On Android and iPhone:** the check is automatic. The app warns if the snapshot is older than 30 days.
 - **On the Pi:** the Pi has no clock, so it asks you to confirm the snapshot's number, date and entry count every time. **Yes** runs the check. **No** keeps the check open and shows the seal card instead.
 
+The registry's pages are at **nocash.org/keepcryptdb**. They check your seal by downloading the whole signed list and looking in it on the device you opened them on: your seal is not sent. The company that hosts the site sees your device's internet address and keeps request logs, as any website's host does.
+
+**This release:** the registry has no production signing key yet, so the apps and the Pi refuse every list and every go-ahead QR, the site answers "Cannot check", and registration is closed.
+
 ### Without a snapshot: the seal card
 
 The device shows the **Seal card**: the seal image (an 8×8 pattern), the Seal ID, and a **Check QR**. The check QR carries a public tag and a fresh one-time number. It holds nothing secret.

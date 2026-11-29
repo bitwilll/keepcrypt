@@ -50,7 +50,7 @@ impl SealRegistration {
         Self(RegisterQr::build(code, public))
     }
 
-    /// The QR text: `https://registry.invalid/register#c=<26 uppercase characters>` until M9.
+    /// The QR text: `https://nocash.org/keepcryptdb/register#c=<26 uppercase characters>`.
     pub fn url(&self) -> &str {
         &self.0.url
     }
@@ -78,7 +78,7 @@ impl CollisionReport {
         Self(RegisterQr::build(code, public))
     }
 
-    /// The QR text: `https://registry.invalid/register#c=<26 uppercase characters>` until M9.
+    /// The QR text: `https://nocash.org/keepcryptdb/register#c=<26 uppercase characters>`.
     pub fn url(&self) -> &str {
         &self.0.url
     }
@@ -126,7 +126,7 @@ mod tests {
         let registration = SealRegistration::new(&code, &public);
         assert_eq!(
             registration.url(),
-            "https://registry.invalid/register#c=JXP3RDXYACJZ1NAX3RGQDJCJJN"
+            "https://nocash.org/keepcryptdb/register#c=JXP3RDXYACJZ1NAX3RGQDJCJJN"
         );
         assert_eq!(
             registration.grouped_code(),

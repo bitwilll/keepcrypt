@@ -121,13 +121,14 @@ fn module_px(side: u32) -> u32 {
 mod tests {
     use super::*;
 
-    /// The check QR: `https://registry.invalid/check#t=<64 hex>&n=<16 hex>`, here with the seal
+    /// The check QR: `https://nocash.org/keepcryptdb/check#t=<64 hex>&n=<16 hex>`, here with the seal
     /// test vector's T and n (CLAUDE.md, "Go-ahead vector").
-    const CHECK_URL: &str = "https://registry.invalid/check#t=2b8103c8dd64611df5c8c28b8fbf864a1005372f5da06a5777f92708ce79cb5c&n=0001020304050607";
+    const CHECK_URL: &str = "https://nocash.org/keepcryptdb/check#t=2b8103c8dd64611df5c8c28b8fbf864a1005372f5da06a5777f92708ce79cb5c&n=0001020304050607";
     /// The register and collision-report QRs, with the seal test vector's code.
-    const REGISTER_URL: &str = "https://registry.invalid/register#c=JXP3RDXYACJZ1NAX3RGQDJCJJN";
+    const REGISTER_URL: &str =
+        "https://nocash.org/keepcryptdb/register#c=JXP3RDXYACJZ1NAX3RGQDJCJJN";
     /// The re-check QR: T alone.
-    const RECHECK_URL: &str = "https://registry.invalid/check#t=2b8103c8dd64611df5c8c28b8fbf864a1005372f5da06a5777f92708ce79cb5c";
+    const RECHECK_URL: &str = "https://nocash.org/keepcryptdb/check#t=2b8103c8dd64611df5c8c28b8fbf864a1005372f5da06a5777f92708ce79cb5c";
     const AT: Point = Point::new(12, 12);
 
     /// An uppercase `ur:crypto-account` of the account QR's length.
@@ -189,9 +190,9 @@ mod tests {
 
     #[test]
     fn every_payload_kind_fits_at_3_px_or_more() {
-        assert_eq!(CHECK_URL.len(), 116);
-        assert_eq!(REGISTER_URL.len(), 62);
-        assert_eq!(RECHECK_URL.len(), 97);
+        assert_eq!(CHECK_URL.len(), 122);
+        assert_eq!(REGISTER_URL.len(), 68);
+        assert_eq!(RECHECK_URL.len(), 103);
         assert_eq!(account_ur().len(), 258);
         assert_eq!(descriptor(0).len(), 150);
         assert_eq!(descriptors().len(), 301);
@@ -206,14 +207,14 @@ mod tests {
             ],
             [
                 (6, QrCodeEcc::Low, 4),
-                (4, QrCodeEcc::Medium, 5),
+                (4, QrCodeEcc::Low, 5),
                 (5, QrCodeEcc::Low, 4),
                 (8, QrCodeEcc::Low, 3),
                 (11, QrCodeEcc::Low, 3),
             ]
         );
         // The levels are the capacities': 301 bytes need version 11 at L (321 bytes; M holds
-        // 251), and 62 bytes fill version 4 at M exactly. The crate's getter reads the masked
+        // 251), and the register URL's 68 bytes pass version 4's 62 at M. The crate's getter reads the masked
         // bits and calls that L code Quartile.
         let mut buffers = QrBuffers::new();
         let qr = encode(&descriptors(), &mut buffers).expect("fits");

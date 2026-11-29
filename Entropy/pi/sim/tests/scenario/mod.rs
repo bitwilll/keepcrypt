@@ -263,6 +263,9 @@ fn number_after(text: &str, prefix: &str) -> Option<u8> {
     text.strip_prefix(prefix)?.get(..2)?.parse().ok()
 }
 
+/// The registry's address, core's `REGISTRY_ORIGIN`: public.
+const REGISTRY_ADDRESS: &str = "https://nocash.org/keepcryptdb";
+
 /// One text and the screen that first showed it.
 type FirstShown = (Zeroizing<String>, ScreenId);
 
@@ -323,14 +326,21 @@ fn first_time(texts: &mut Vec<FirstShown>, text: &str, id: ScreenId) -> bool {
 
 /// The secrets a Protected element's `text` holds: the text, each of its runs of three ASCII
 /// letters or more (an insert's word, a backup passphrase word, typed faces), and each line of a
-/// QR payload or of hex (a descriptor, a row of D). The lines of an entry grid are no secret.
+/// QR payload or of hex (a descriptor, a row of D). The lines of an entry grid are no secret, and
+/// the registry's address, which every check and register QR starts with, is public: its words are
+/// left out (the whole payload is still a secret).
 fn secrets_in<'t>(item: &Shown, text: &'t str) -> Vec<&'t str> {
     let mut secrets = vec![text];
     if let Shown::Qr(_) | Shown::Hex(_) = item {
         secrets.extend(text.split('\n'));
     }
+    let after_address = match (item, text.strip_prefix(REGISTRY_ADDRESS)) {
+        (Shown::Qr(_), Some(rest)) => rest,
+        _ => text,
+    };
     secrets.extend(
-        text.split(|c: char| !c.is_ascii_alphabetic())
+        after_address
+            .split(|c: char| !c.is_ascii_alphabetic())
             .filter(|word| word.len() >= 3),
     );
     secrets.retain(|secret| !secret.trim().is_empty());
@@ -1032,7 +1042,7 @@ mod tests {
     use super::*;
 
     /// The check URL of the seal test vector (CLAUDE.md, "Go-ahead vector").
-    const VECTOR_1_URL: &str = "https://registry.invalid/check#t=2b8103c8dd64611df5c8c28b8fbf864a1005372f5da06a5777f92708ce79cb5c&n=0001020304050607";
+    const VECTOR_1_URL: &str = "https://nocash.org/keepcryptdb/check#t=2b8103c8dd64611df5c8c28b8fbf864a1005372f5da06a5777f92708ce79cb5c&n=0001020304050607";
 
     #[test]
     fn the_mock_checker_gives_every_kcr_go_ahead_code() {
@@ -1043,7 +1053,7 @@ mod tests {
         assert_eq!(seeds.len(), 4);
         for seed in seeds {
             let url = format!(
-                "https://registry.invalid/check#t={}&n={}",
+                "https://nocash.org/keepcryptdb/check#t={}&n={}",
                 seed["seal_tag_hex"].as_str().expect("T"),
                 seed["nonce_hex"].as_str().expect("n")
             );
@@ -1129,7 +1139,11 @@ mod tests {
         };
         let mut raw = present.frame.raw().to_vec();
         assert!(qr_drawn(&raw, at, payload));
-        assert!(!qr_drawn(&raw, at, "https://registry.invalid/check#t=00"));
+        assert!(!qr_drawn(
+            &raw,
+            at,
+            "https://nocash.org/keepcryptdb/check#t=00"
+        ));
         // The check URL is a version 6 code (41 modules) at 4 px a module, centred in the
         // 216 px square (ui::qr's measured values): module (0, 0), dark in the finder
         // pattern, starts 26 px in. Flip its 4×4 pixels.

@@ -1,0 +1,8 @@
+{
+  "host": "registry.test",
+  "base": "",
+  "checks": "proof",
+  "register": "",
+  "key": "42e9fa0e206d4bdf410f987ac7ded54fb02fb49ef277cc425d5fdfdb72c3b94b",
+  "marker": "KC_TEST_REGISTRY_DO_NOT_SHIP"
+}

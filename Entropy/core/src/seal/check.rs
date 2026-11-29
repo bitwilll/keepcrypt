@@ -70,7 +70,7 @@ impl CheckRequest {
         Self { url }
     }
 
-    /// `https://registry.invalid/check#t=<64 lowercase hex>&n=<16 lowercase hex>` until M9.
+    /// `https://nocash.org/keepcryptdb/check#t=<64 lowercase hex>&n=<16 lowercase hex>`.
     pub fn url(&self) -> &str {
         &self.url
     }
@@ -210,7 +210,7 @@ mod tests {
         let v1 = &doc["vectors"][0];
         assert_eq!(
             CheckRequest::new(&tag_of(v1), &nonce_of(v1)).url(),
-            "https://registry.invalid/check#t=2b8103c8dd64611df5c8c28b8fbf864a1005372f5da06a5777f92708ce79cb5c&n=0001020304050607"
+            "https://nocash.org/keepcryptdb/check#t=2b8103c8dd64611df5c8c28b8fbf864a1005372f5da06a5777f92708ce79cb5c&n=0001020304050607"
         );
     }
 

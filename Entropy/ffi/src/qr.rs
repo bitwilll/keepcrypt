@@ -132,9 +132,10 @@ mod tests {
     use super::*;
 
     /// The check QR with the seal test vector's T and n (CLAUDE.md, "Go-ahead vector").
-    const CHECK_URL: &str = "https://registry.invalid/check#t=2b8103c8dd64611df5c8c28b8fbf864a1005372f5da06a5777f92708ce79cb5c&n=0001020304050607";
+    const CHECK_URL: &str = "https://nocash.org/keepcryptdb/check#t=2b8103c8dd64611df5c8c28b8fbf864a1005372f5da06a5777f92708ce79cb5c&n=0001020304050607";
     /// The register and collision-report QRs, with the seal test vector's code.
-    const REGISTER_URL: &str = "https://registry.invalid/register#c=JXP3RDXYACJZ1NAX3RGQDJCJJN";
+    const REGISTER_URL: &str =
+        "https://nocash.org/keepcryptdb/register#c=JXP3RDXYACJZ1NAX3RGQDJCJJN";
 
     fn zeroed(buffers: &Buffers) -> bool {
         buffers
