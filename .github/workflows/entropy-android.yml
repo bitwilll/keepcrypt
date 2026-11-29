@@ -906,6 +906,8 @@ jobs:
     # measured all eight whole; the slower of the two, plus 25%, rounded up: API 34 capture then 16 KB 1050 s, 22;
     # journeys 420 s, 9; ui 370 s, 8; registry 564 s, 12; API 36 capture 1036 s, 22; journeys 432 s, 9; ui 442 s,
     # 10; registry (IdleClockTest's ten real minutes included) 1200 s, 25.
+    # S2 (2026-11-29): each capture job walks the small phone too, in both apps: 174 s a run on kc37, not yet measured
+    # here, so 29 rather than 22 until the first whole run gives its time.
     timeout-minutes: ${{ matrix.timeout }}
     strategy:
       # Every leg job runs to its end: a red leg never cancels another job or hides its evidence.
@@ -917,7 +919,7 @@ jobs:
           - api: '34'
             part: capture
             legs: API 34, capture, then 16 KB pages
-            timeout: 22
+            timeout: 29
           - api: '34'
             part: journeys
             legs: API 34, journeys
@@ -933,7 +935,7 @@ jobs:
           - api: '36'
             part: capture
             legs: API 36, capture
-            timeout: 22
+            timeout: 29
           - api: '36'
             part: journeys
             legs: API 36, journeys

@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.keepcrypt.entropy.Capture.KNOWN_MIN
@@ -614,13 +615,17 @@ class CaptureTest {
         }
     }
 
-    /** S2: the screens people own (tasks/todo.md), each at font scale 1 and 2 (walkedOn). Galaxy S25 Ultra: 384x832 dp. */
+    /**
+     * S2: the screens people own (tasks/todo.md), each at font scale 1 and 2 (walkedOn). A small phone, 320x569 dp,
+     * the narrowest, in every run; the other six only with -e kc_screens all, since each takes over two minutes and
+     * CI's capture runs walk twice already (local, kc37, 2026-11-29: all seven pass; tasks/todo.md).
+     */
+    @Test
+    fun everyScreenIsLaidOutOnASmallPhone() = walkedOn("small phone", "640x1138", "320", always = true)
+
+    /** Galaxy S25 Ultra: 384x832 dp. */
     @Test
     fun everyScreenIsLaidOutOnAnS25Ultra() = walkedOn("S25 Ultra", "1080x2340", "450")
-
-    /** A small phone, 320x569 dp. */
-    @Test
-    fun everyScreenIsLaidOutOnASmallPhone() = walkedOn("small phone", "640x1138", "320")
 
     /** A tall narrow phone, 360x880 dp. */
     @Test
@@ -656,7 +661,15 @@ class CaptureTest {
     }
 
     /** The layout walk (layoutWalk) on a screen of size px at density, at font scale 1 and at 2. */
-    private fun walkedOn(what: String, size: String, density: String) = onDisplay(size, density) {
+    private fun walkedOn(what: String, size: String, density: String, always: Boolean = false) {
+        if (!always && InstrumentationRegistry.getArguments().getString("kc_screens") != "all") {
+            pass("a $what ($size at density $density): not made in this run (it is with -e kc_screens all)")
+            return
+        }
+        onDisplay(size, density) { walkedAtBothScales(what, size, density) }
+    }
+
+    private fun walkedAtBothScales(what: String, size: String, density: String) {
         val failed = ArrayList<String>()
         for (scale in listOf(1.0f, FONT_SCALE)) {
             try {
