@@ -95,7 +95,7 @@ class CaptureTest {
     private val pkg get() = Capture.instrumentation.targetContext.packageName
 
     /** Holds the long call that keeps the self-test's screen up for its captures; released after them. */
-    private val selfTest = CountDownLatch(1)
+    private var selfTest = CountDownLatch(1)
 
     /** Holds the long call that keeps "Working..." up for its captures; released after them. */
     private val working = CountDownLatch(1)
@@ -165,7 +165,12 @@ class CaptureTest {
         val model = activity.model
         when (screen) {
             Screen.FirstLaunch -> {}
-            Screen.SelfTest -> onMain { model.work({ selfTest.await(); Reply.Done(Unit) }, busy = Screen.SelfTest) {} }
+            Screen.SelfTest -> {
+                // A walk's own (S2's tests walk twice): one opened by the walk before would pass at once.
+                selfTest = CountDownLatch(1)
+                val held = selfTest
+                onMain { model.work({ held.await(); Reply.Done(Unit) }, busy = Screen.SelfTest) {} }
+            }
             Screen.GoOffline -> {
                 selfTest.countDown()
                 waitUntil("First launch again, after the held call") { onMain { activity.shownScreen } == Screen.FirstLaunch }
@@ -649,7 +654,15 @@ class CaptureTest {
 
     /** The layout walk (layoutWalk) on a screen of size px at density, at font scale 1 and at 2. */
     private fun walkedOn(what: String, size: String, density: String) = onDisplay(size, density) {
-        for (scale in listOf(1.0f, FONT_SCALE)) atFontScale(scale, "$what at font scale $scale")
+        val failed = ArrayList<String>()
+        for (scale in listOf(1.0f, FONT_SCALE)) {
+            try {
+                atFontScale(scale, "$what at font scale $scale")
+            } catch (fault: AssertionError) {
+                failed.add(fault.message ?: "font scale $scale")
+            }
+        }
+        assertTrue(failed.joinToString(" || "), failed.isEmpty())
         pass("every screen laid out on a $what ($size at density $density) at font scale 1.0 and $FONT_SCALE: $LAID_OUT")
     }
 
@@ -686,17 +699,26 @@ class CaptureTest {
      * (forgetTheCameraAnswer).
      */
     private fun layoutWalk(what: String, ready: (MainActivity, String) -> Unit = { _, _ -> }) {
+        // Every screen is judged before the walk fails, so one run names all it finds.
+        val faults = ArrayList<String>()
         try {
             Capture.whileOffline {
                 walkScreens { screen, activity, name ->
                     ready(activity, name)
                     proveDrawn(activity, screen)
-                    assertLaidOut(activity, through(activity, screen), "$name ($what)")
+                    val walked = through(activity, screen)
+                    try {
+                        assertLaidOut(activity, walked, "$name ($what)")
+                    } catch (fault: AssertionError) {
+                        faults.add(fault.message ?: name)
+                        probe("a layout fault: " + fault.message)
+                    }
                 }
             }
         } finally {
             forgetTheCameraAnswer()
         }
+        assertTrue(faults.size.toString() + " screens not laid out: " + faults.joinToString(" || "), faults.isEmpty())
     }
 
     /**

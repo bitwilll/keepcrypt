@@ -200,7 +200,7 @@ const val LETTER_COLUMNS = 6
 const val CROCKFORD_COLUMNS = 6
 const val ASCII_COLUMNS = 6
 
-/** The narrowest row a pad is given: a 360 dp phone inside the kit's 24 dp margins. */
+/** The narrowest row a screen gives: a 360 dp phone's inside 24 dp margins, kept down to 320 dp by narrower ones (Kit.kt's sideMarginDp). */
 const val NARROWEST_ROW_DP = 312
 
 /**

@@ -209,4 +209,16 @@ class PadsTest {
             observer.dispose()
         }
     }
+
+    /** S2: the kit's margins are 24 dp from 360 dp up, and a screen from 320 dp has the pads' row. */
+    @Test
+    fun aScreenFrom320DpHasTheNarrowestRow() {
+        for (width in listOf(360f, 384f, 412f, 690f, 1280f)) assertEquals(24f, sideMarginDp(width), "$width dp")
+        for (width in 320..360) {
+            assertEquals(NARROWEST_ROW_DP.toFloat(), minOf(width - 2 * sideMarginDp(width.toFloat()), NARROWEST_ROW_DP.toFloat()), "$width dp")
+        }
+        assertEquals(16f, sideMarginDp(344f))
+        assertEquals(4f, sideMarginDp(320f))
+        assertEquals(4f, sideMarginDp(300f))
+    }
 }

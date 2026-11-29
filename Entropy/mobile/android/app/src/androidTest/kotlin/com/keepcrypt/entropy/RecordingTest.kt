@@ -184,7 +184,8 @@ class RecordingTest {
 
     /**
      * The tile once it has stopped moving: found at the same place twice, a quarter of a second apart. Its label
-     * shows while its page still slides into place.
+     * shows while its page still slides into place, and a press on it then is lost: kc37, one run a cold boot, 16 boots
+     * each, the press at first sight lost in 7 and the press at rest in none (places read on the way, in some).
      */
     private fun tileAtRest(drags: Int): UiObject2 {
         val places = ArrayList<Rect>()
