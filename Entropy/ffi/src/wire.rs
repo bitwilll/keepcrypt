@@ -659,11 +659,14 @@ fn mode_of(byte: u8) -> Result<Mode, Halt> {
     }
 }
 
-/// The two extras a phone gives in M5 (MA:139-140); the camera and microphone are M8's.
+/// The extras a phone gives (docs/mobile-apps.md "Entropy sources on phones"): input timing and motion
+/// (M5), the camera and the microphone (M8 E1, off unless switched on). None is ever credited.
 fn extra_source(byte: u8) -> Result<ExtraSource, Halt> {
     match byte {
         1 => Ok(ExtraSource::InputTiming),
         2 => Ok(ExtraSource::Motion),
+        3 => Ok(ExtraSource::Camera),
+        4 => Ok(ExtraSource::Microphone),
         _ => Err(Halt),
     }
 }
@@ -922,6 +925,17 @@ mod tests {
 
     // The writer: a text longer than its length byte, or a reply written past its measured size,
     // halts; the measured size is the written one.
+    #[test]
+    fn each_extra_byte_is_its_own_source() {
+        assert!(matches!(extra_source(1), Ok(ExtraSource::InputTiming)));
+        assert!(matches!(extra_source(2), Ok(ExtraSource::Motion)));
+        assert!(matches!(extra_source(3), Ok(ExtraSource::Camera)));
+        assert!(matches!(extra_source(4), Ok(ExtraSource::Microphone)));
+        for byte in (5..=u8::MAX).chain([0]) {
+            assert!(extra_source(byte).is_err(), "{byte}");
+        }
+    }
+
     #[test]
     fn a_reply_is_its_measured_size() {
         let reply = ok(|out| {

@@ -1786,6 +1786,8 @@ fn ffi_dispatch_status_ops() {
     assert_eq!(status(wire::START, &[12, 2]), [wire::OK]);
     assert_eq!(status(wire::ADD_EXTRA, &[1, 9, 9]), [wire::OK]);
     assert_eq!(status(wire::ADD_EXTRA, &[2]), [wire::OK]);
+    assert_eq!(status(wire::ADD_EXTRA, &[3, 9]), [wire::OK]);
+    assert_eq!(status(wire::ADD_EXTRA, &[4, 9]), [wire::OK]);
     assert_eq!(status(wire::COMMIT, &[]), [wire::OK]);
     assert_eq!(status(wire::START_DICE, &[]), [wire::OK]);
     assert_eq!(status(wire::PUSH_ROLL, &[6]), [wire::OK]);
@@ -2583,7 +2585,7 @@ fn ffi_wire_malformed_inputs_halt() {
             |s| drive(s, StageKind::Collecting),
             wire::ADD_EXTRA,
             vec![1, 9, 9],
-            vec![vec![], vec![0], vec![3, 1]],
+            vec![vec![], vec![0], vec![5, 1]],
         ),
         (
             |s| drive(s, StageKind::Collecting),

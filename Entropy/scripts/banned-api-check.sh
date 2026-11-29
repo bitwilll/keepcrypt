@@ -437,7 +437,7 @@
 # plistlib). Categories:
 #   IosPlist   the Info.plist's hard rules, whatever the expected summary says: CFBundleIdentifier
 #              com.keepcrypt.entropy (Shipping) or com.keepcrypt.entropy.testregistry, MinimumOSVersion
-#              17.0, an NSCameraUsageDescription, none of NSAppTransportSecurity, UIBackgroundModes,
+#              17.0, an NSCameraUsageDescription and an NSMicrophoneUsageDescription, none of NSAppTransportSecurity, UIBackgroundModes,
 #              CFBundleURLTypes, CFBundleDocumentTypes, UTExportedTypeDeclarations,
 #              LSApplicationQueriesSchemes, NSBonjourServices, NSLocalNetworkUsageDescription,
 #              NSUserActivityTypes, UIFileSharingEnabled, LSSupportsOpeningDocumentsInPlace,
@@ -801,7 +801,10 @@
 #              (the Android end of the airplane-settings seam, lead decision M5-20) also
 #              startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)), whole on one line.
 #   KtDevice   outside the test source sets: the camera (Camera, Camera* classes, camera2,
-#              androidx.camera) only in camera/GoAheadScanner.kt, sensors (Sensor*) only in
+#              androidx.camera) only in camera/GoAheadScanner.kt and extras/CameraSource.kt (M8 E1), the
+#              microphone (AudioRecord, AudioFormat, MediaRecorder) only in extras/MicrophoneSource.kt
+#              (M8 E1), and there, as everywhere, no recorder (MediaRecorder( and its setters, MediaMuxer,
+#              MediaCodec, AudioTrack), sensors (Sensor*) only in
 #              SensorMotionSource.kt (the Android end of the motion-source seam, M5-20), and
 #              Settings.Global (and Settings.Secure and Settings.System) only in secure-ui's
 #              OfflineMonitor.kt.
@@ -1052,6 +1055,13 @@
 #              caught type with its import; there is no test scope (XCTest's XCTAssertThrowsError
 #              needs no catch); no package allow-list (Swift has no kotlinx.coroutines to read);
 #              and no finally rule, since Swift's defer cannot return, break or throw.
+#   SwDevice   (rule 9; M8 E1): AVFoundation, AVFAudio and the AVCapture* and AVAudio* names only in
+#              $sw_app/GoAheadScanner.swift, CameraSource.swift and MicrophoneSource.swift, CoreMotion
+#              and CM names that start CMMotion only in $sw_app/MotionSource.swift; and in every file
+#              nothing that would store, show or replay a frame or sound: AVAudioRecorder,
+#              AVAssetWriter, AVCaptureMovieFileOutput, AVCaptureAudioFileOutput,
+#              AVCapturePhotoOutput, AVCaptureVideoPreviewLayer, AVAudioFile, AVAudioPlayer*, ReplayKit
+#              and the photo library.
 #   SwOpenURL  (rule 9; A2, M6-6): KtIntent in Swift. Any .open( call, openURL, canOpenURL,
 #              OpenURLAction, SwiftUI's Link(, the settings URLs (openSettingsURLString,
 #              openNotificationSettingsURLString), SafariServices, SFSafariViewController,
@@ -2692,7 +2702,9 @@ kt_intent_airplane() {
 }
 
 # KtDevice, outside the test source sets: the camera (Camera, Camera* classes such as CameraManager
-# and CameraAccessException, camera2, CameraX) only in app's camera/GoAheadScanner.kt; sensors
+# and CameraAccessException, camera2, CameraX) only in app's camera/GoAheadScanner.kt and
+# extras/CameraSource.kt; the microphone only in extras/MicrophoneSource.kt (M8 E1), and a recorder
+# or an encoder nowhere; sensors
 # (Sensor, SensorManager, SensorEvent...) only in app's SensorMotionSource.kt (the Android end of
 # the motion-source seam, M5-20; the device-entropy screen is shared code in :screens); and the
 # system settings tables (Settings.Global, and Settings.Secure and Settings.System, which hold the
@@ -2700,6 +2712,16 @@ kt_intent_airplane() {
 # and passes.
 kt_camera() {
   grep -n -a -E -e "${L}Camera([A-Z][A-Za-z0-9_]*)?$R" -e '[.]camera2' -e 'androidx[.]camera' -- "$1"
+}
+kt_microphone() {
+  grep -n -a -E -e "${L}(AudioRecord[A-Za-z]*|AudioFormat|MediaRecorder)$R" -- "$1"
+}
+# In every file, the microphone's own included: what would store or replay frames or sound.
+kt_recorder() {
+  grep -n -a -E \
+    -e "${L}MediaRecorder[[:space:]]*[(]" \
+    -e "${L}(MediaMuxer|MediaCodec|MediaProjection[A-Za-z]*|AudioTrack|setOutputFile|setAudioEncoder|setVideoEncoder)$R" \
+    -- "$1"
 }
 kt_sensor() {
   grep -n -a -E -e "${L}Sensor[A-Za-z0-9_]*" -- "$1"
@@ -3270,6 +3292,23 @@ swlog() {
     -e '(^|[^A-Za-z0-9_])(fatalError|preconditionFailure|precondition|assertionFailure|assert)[[:space:]]*[(].*"[^"]*\\[(]' \
     -- "$1"
 }
+
+# SwDevice (rule 9; M8 E1): the camera and the microphone in three named files, motion in one, and
+# nowhere a recorder, a player, a preview or the photo library.
+sw_capture() {
+  grep -n -a -E -e "${L}(AVFoundation|AVFAudio)$R" -e "${L}AV(Capture|Audio)[A-Z]" -- "$1"
+}
+sw_motion() {
+  grep -n -a -E -e "${L}CoreMotion$R" -e "${L}CMMotion[A-Z]" -- "$1"
+}
+sw_recorder() {
+  grep -n -a -E \
+    -e "${L}(AVAudioRecorder|AVAudioFile|AVAudioPlayer[A-Za-z]*|AVAssetWriter[A-Za-z]*|ReplayKit|Photos|PhotosUI)$R" \
+    -e "${L}AVCapture(MovieFileOutput|AudioFileOutput|FileOutput|PhotoOutput|VideoPreviewLayer)$R" \
+    -e "${L}(RPScreenRecorder|PHPhotoLibrary|PHPicker[A-Za-z]*|UIImagePickerController|UIImageWriteToSavedPhotosAlbum)$R" \
+    -- "$1"
+}
+
 
 # SwStorage (rule 8: nothing is persisted; the backup the document picker hands the system is the
 # one file written), under mobile/ios, in every file: UserDefaults (NSUserDefaults too),
@@ -4558,9 +4597,14 @@ EOF
             *) report KtIntent ktintent "$rel" ;;
           esac
           case $rel in
-            "$kt_app/camera/GoAheadScanner.kt") ;;
+            "$kt_app/camera/GoAheadScanner.kt" | "$kt_app/extras/CameraSource.kt") ;;
             *) report KtDevice kt_camera "$rel" ;;
           esac
+          case $rel in
+            "$kt_app/extras/MicrophoneSource.kt") ;;
+            *) report KtDevice kt_microphone "$rel" ;;
+          esac
+          report KtDevice kt_recorder "$rel"
           case $rel in
             "$kt_app/SensorMotionSource.kt") ;;
             *) report KtDevice kt_sensor "$rel" ;;
@@ -4675,6 +4719,12 @@ EOF
           "$sw_ceremony") report SwFailOpen sw_halt_decl "$rel" ;;
           *) report SwFailOpen sw_ceremony_decl "$rel" ;;
         esac
+        case $rel in
+          "$sw_app/GoAheadScanner.swift" | "$sw_app/CameraSource.swift" | "$sw_app/MicrophoneSource.swift") ;;
+          *) report SwDevice sw_capture "$rel" ;;
+        esac
+        [ "$rel" = "$sw_app/MotionSource.swift" ] || report SwDevice sw_motion "$rel"
+        report SwDevice sw_recorder "$rel"
         case $rel in
           "$sw_opensettings") report SwOpenURL sw_open_settings "$rel" ;;
           *) report SwOpenURL sw_open "$rel" ;;
@@ -4955,7 +5005,7 @@ expect() {
       alsook=no
     fi
   fi
-  cats='^(RNG|Network|Clipboard|Rule1|FailOpen|Include|Shell|Device|Build|KtLog|KtFailOpen|KtWindow|KtInput|KtStorage|KtIntent|KtDevice|KtSdk|KtBinary|KtManifest|KtTestChannel|KtSourceSet|KtIos|KtRoot|KtCinterop|FFI|SwLog|SwStorage|SwInput|SwPackage|SwTestHook|SwRoot|SwFailOpen|SwOpenURL): '
+  cats='^(RNG|Network|Clipboard|Rule1|FailOpen|Include|Shell|Device|Build|KtLog|KtFailOpen|KtWindow|KtInput|KtStorage|KtIntent|KtDevice|KtSdk|KtBinary|KtManifest|KtTestChannel|KtSourceSet|KtIos|KtRoot|KtCinterop|FFI|SwLog|SwStorage|SwInput|SwPackage|SwTestHook|SwRoot|SwFailOpen|SwDevice|SwOpenURL): '
   hit=$(printf '%s\n' "$out" | grep -E "$cats")
   count=$(printf '%s\n' "$out" | grep -c -E "$cats")
   ok=no
@@ -5069,6 +5119,7 @@ selftest() {
       swroot-*) want=SwRoot ;;
       swfailopen-*) want=SwFailOpen ;;
       swopenurl-*) want=SwOpenURL ;;
+      swdevice-*) want=SwDevice ;;
       clean-*) want=clean ;;
       *) fail=$((fail + 1)); printf 'FAIL %s: unknown prefix\n' "$name"; continue ;;
     esac
@@ -6069,7 +6120,7 @@ mod tests;' 'cfg-test-on-same-line:#[cfg(test)] mod tests;'; do
   atline=
   for want in RNG Network Clipboard Rule1 FailOpen Include Shell Device Build KtLog KtFailOpen KtWindow KtInput KtStorage \
     KtIntent KtDevice KtSdk KtBinary KtManifest KtTestChannel KtSourceSet KtIos KtRoot KtCinterop FFI SwLog SwStorage SwInput \
-    SwPackage SwTestHook SwRoot SwFailOpen SwOpenURL clean; do
+    SwPackage SwTestHook SwRoot SwFailOpen SwDevice SwOpenURL clean; do
     case "$seen " in *" $want "*) ;; *) fail=$((fail + 1)); echo "FAIL no $want fixture" ;; esac
   done
   # The shard option (M5-63): a shard past the last, a malformed value, a missing one, a further
@@ -9987,7 +10038,10 @@ def info_hits(d, bundle_id):
         hits.append("MinimumOSVersion is %s, not 17.0" % json.dumps(d.get("MinimumOSVersion")))
     camera = d.get("NSCameraUsageDescription")
     if not isinstance(camera, str) or not camera.strip():
-        hits.append("no NSCameraUsageDescription (the camera is asked for at the scan alone)")
+        hits.append("no NSCameraUsageDescription (the camera is asked for at a scan or its extra's switch)")
+    microphone = d.get("NSMicrophoneUsageDescription")
+    if not isinstance(microphone, str) or not microphone.strip():
+        hits.append("no NSMicrophoneUsageDescription (the microphone is asked for at its extra's switch)")
     for key in FORBIDDEN:
         if key in d:
             hits.append("holds %s" % key)
@@ -10443,6 +10497,8 @@ EOF
 	<string>17.0</string>
 	<key>NSCameraUsageDescription</key>
 	<string>The camera reads the go-ahead QR code.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>The microphone extra.</string>
 	<key>UTImportedTypeDeclarations</key>
 	<array>
 		<dict>
@@ -10593,6 +10649,9 @@ EOF
   iplist camera 's|<key>NSCameraUsageDescription</key>|<key>NSOtherUsageDescription</key>|'
   inew camera "$st/clean" "$st/camera.plist"
   icase ios-plist-no-camera-string Shipping 1 "IosPlist: $a/Info.plist: no NSCameraUsageDescription" ": 2 hit(s)"
+  iplist microphone 's|<key>NSMicrophoneUsageDescription</key>|<key>NSOtherUsageDescription</key>|'
+  inew microphone "$st/clean" "$st/microphone.plist"
+  icase ios-plist-no-microphone-string Shipping 1 "IosPlist: $a/Info.plist: no NSMicrophoneUsageDescription" ": 2 hit(s)"
   iplist zip 's|<string>kcr</string>|<string>zip</string>|'
   inew zip "$st/clean" "$st/zip.plist"
   icase ios-plist-another-imported-type Shipping 1 'imported types [["age"], ["zip"]], not .age and .kcr alone' ": 2 hit(s)"
