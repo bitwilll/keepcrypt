@@ -98,7 +98,7 @@ class CaptureTest {
     private var selfTest = CountDownLatch(1)
 
     /** Holds the long call that keeps "Working..." up for its captures; released after them. */
-    private val working = CountDownLatch(1)
+    private var working = CountDownLatch(1)
 
     /** The one activity the every-screen pass walks, from First launch to the stop screen. */
     private var walk: MainActivity? = null
@@ -342,7 +342,10 @@ class CaptureTest {
                 model.snapshotDone()
                 model.about()
             }
-            Screen.Working -> onMain { model.work({ working.await(); Reply.Done(Unit) }) {} }
+            Screen.Working -> {
+                val held = working
+                onMain { model.work({ held.await(); Reply.Done(Unit) }) {} }
+            }
             Screen.Stop -> {
                 working.countDown()
                 waitUntil("About again, after the held call") { onMain { activity.shownScreen } == Screen.About }
@@ -767,6 +770,12 @@ class CaptureTest {
      * Then the walk's activity finished, and its passphrase and backup zeroed.
      */
     private fun walkScreens(before: (Screen) -> Unit = {}, check: (Screen, MainActivity, String) -> Unit) {
+        // What a walk before this one left (S2's tests walk twice).
+        walk = null
+        passphrase.clear()
+        pages.clear()
+        savedBackup = null
+        working = CountDownLatch(1)
         for (screen in Screen.entries) {
             before(screen)
             if (screen == Screen.ReadbackDone) check(Screen.ReadbackEntry, matchedEntry(), screenId(Screen.ReadbackEntry) + " (matched)")
