@@ -2,10 +2,10 @@
   "name": "KeepCrypt offline checker",
   "short_name": "KeepCrypt",
   "description": "Checks a seal against a saved, signed KeepCrypt registry snapshot.",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "{{BASE}}/",
+  "scope": "{{BASE}}/",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
-  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "icons": [{ "src": "{{BASE}}/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }

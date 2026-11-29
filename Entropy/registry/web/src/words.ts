@@ -13,9 +13,17 @@ export interface Said {
 
 function sourceLine(facts: Facts): string {
   const snapshot = `snapshot No. ${facts.number}, dated ${dateText(facts.date)}`;
-  return facts.source === 'network'
-    ? `Answered by the registry, over the network, from ${snapshot}.`
-    : `Answered offline, from the copy saved on this device: ${snapshot}.`;
+  switch (facts.source) {
+    case 'network':
+      return `Answered by the registry, over the network, from ${snapshot}.`;
+    case 'snapshot':
+      return (
+        `Answered on this device, from the whole registry, downloaded and verified just now: ${snapshot}. ` +
+        'No part of your seal was sent.'
+      );
+    case 'saved':
+      return `Answered offline, from the copy saved on this device: ${snapshot}.`;
+  }
 }
 
 function warningLines(facts: Facts): string[] {
@@ -40,15 +48,15 @@ function cannotLine(cannot: Cannot): string {
     case 'offline':
       return 'The registry could not be reached, and no snapshot is saved on this device.';
     case 'status':
-      return cannot.status === 503
-        ? 'The registry has no snapshot to answer from yet (503).'
+      return cannot.status === 503 || cannot.status === 404
+        ? `The registry has no snapshot to answer from yet (${cannot.status}).`
         : `The registry answered with an error (${cannot.status}).`;
     case 'broken':
       return 'The registry’s answer was cut off or too long.';
     case 'bad-data':
-      return cannot.source === 'network'
-        ? `The registry’s answer failed verification (${cannot.code}).`
-        : `The copy saved on this device failed verification (${cannot.code}). Go online and update it.`;
+      return cannot.source === 'saved'
+        ? `The copy saved on this device failed verification (${cannot.code}). Go online and update it.`
+        : `The registry’s answer failed verification (${cannot.code}).`;
     case 'wrong-bucket':
       return 'The answer is for another part of the registry, not for this seal.';
     case 'future':
@@ -143,11 +151,23 @@ export function sayAnswer(answer: Answer): Said {
   }
 }
 
+/** What a check sends, for the page that explains it. */
+export function whatIsSent(checks: 'proof' | 'snapshot'): readonly string[] {
+  return checks === 'proof'
+    ? ['On a check, the part of the link after # never leaves this device. The registry is asked for 20 bits of the seal’s 256, no more.']
+    : [
+        'On a check, this page downloads the whole signed registry and looks in it on this device. No part of your seal is ' +
+          'sent, not even a prefix. The part of the link after # never leaves this device.',
+        'The company that hosts this page handles your address and keeps request logs, as any host does. They can show that ' +
+          'you visited, not which seal you checked.',
+      ];
+}
+
 function fetchLine(fetched: Fetched): string {
   if (fetched.kind === 'offline') return 'The registry could not be reached.';
   if (fetched.kind === 'status') {
-    return fetched.status === 503
-      ? 'The registry has no snapshot yet (503).'
+    return fetched.status === 503 || fetched.status === 404
+      ? `The registry has no snapshot yet (${fetched.status}).`
       : `The registry answered with an error (${fetched.status}).`;
   }
   return 'The registry’s answer was cut off or too long.';

@@ -22,6 +22,9 @@ const testSigner = createPrivateKey({
   type: 'pkcs8',
 });
 
+/** Signs with the public test key. */
+export const testSign = (message) => sign(null, message, testSigner);
+
 /** An ascending body of `count` made-up entries, and of `extra` [tag hex, count]. */
 export function makeBody(count, extra = []) {
   const entries = [];

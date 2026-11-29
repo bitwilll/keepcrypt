@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { build, buildFiles, CSP } from '../build.mjs';
+import { build, buildFiles, CSP, cspOf, readConfig } from '../build.mjs';
 import { CONFIG } from '../src/config.ts';
 import { pinnedKey } from '../src/decide.ts';
 import { kcr, TEST_KEY_HEX } from './helper.mjs';
@@ -32,7 +32,9 @@ test('two builds are byte-identical, and hold exactly the manifest’s files', (
     assert.deepEqual([...listed.map((f) => f.path), 'dist-manifest.json'].sort(), files);
     const urls = listed.flatMap((f) => f.urls);
     assert.equal(new Set(urls).size, urls.length);
-    for (const url of ['/', '/check', '/register', '/sw.js', '/app.webmanifest', '/icon.svg']) assert.ok(urls.includes(url));
+    const { base } = readConfig(config(name));
+    for (const url of ['/', '/check', '/register', '/sw.js', '/app.webmanifest', '/icon.svg']) assert.ok(urls.includes(base + url));
+    for (const url of urls) assert.ok(url.startsWith(`${base}/`));
     for (const { path, sha256, bytes, type } of listed) {
       const data = readFileSync(join(a, path));
       assert.equal(hash('sha256', data, 'hex'), sha256, path);
@@ -134,26 +136,66 @@ test('the service worker caches and answers its exact paths alone', async () => 
   assert.equal(await answer(`${origin}/check`, 'POST'), null);
 });
 
+test('a base path goes before every path of the page, the manifest and the service worker', () => {
+  const files = buildFiles(config('release'));
+  const text = (name) => files.get(name).data.toString();
+  const html = text('index.html');
+  const urls = [...html.matchAll(/(?:href|src)="([^"]*)"/g)].map((m) => m[1]);
+  assert.equal(urls.length, 4);
+  for (const url of urls) assert.ok(url.startsWith('/keepcryptdb/'), url);
+  const manifest = JSON.parse(text('app.webmanifest'));
+  assert.deepEqual([manifest.start_url, manifest.scope, manifest.icons[0].src], ['/keepcryptdb/', '/keepcryptdb/', '/keepcryptdb/icon.svg']);
+  const paths = JSON.parse(/const PAGE_PATHS = (.*);/.exec(text('sw.js'))[1]);
+  assert.deepEqual(['/keepcryptdb/', '/keepcryptdb/check', '/keepcryptdb/register'].map((p) => paths[p]), Array(3).fill('/keepcryptdb/'));
+  for (const path of Object.keys(paths)) assert.ok(path.startsWith('/keepcryptdb/'), path);
+  const app = [...files.keys()].find((path) => path.startsWith('app-'));
+  assert.match(text(app), /"workerUrl":"\/keepcryptdb\/worker-[0-9a-f]{16}\.js"/);
+  // No path in a script starts at the root: each is `${base}/...`, or the synthetic key of the saved copy.
+  const rooted = [...text(app).matchAll(/['"`]\/[a-z][^'"`]*/g)].map(String);
+  assert.deepEqual(rooted.filter((path) => !path.startsWith('"/keepcryptdb')), ["'/saved-snapshot"]);
+});
+
+test('a registration elsewhere is the one origin the policy adds', () => {
+  assert.equal(cspOf({ register: '' }), CSP);
+  assert.equal(cspOf({ register: null }), CSP);
+  assert.equal(cspOf({ register: 'https://r.example' }), CSP.replace("connect-src 'self'", "connect-src 'self' https://r.example"));
+});
+
 test('the release pins no key and no test marker; the test build shows its marker', async () => {
   const all = (name) => [...buildFiles(config(name)).values()].map((f) => f.data.toString('latin1')).join('\n');
   const release = all('release');
-  assert.ok(release.includes('{"host":null,"key":null,"marker":null,'));
+  assert.ok(
+    release.includes('{"host":"nocash.org","base":"/keepcryptdb","checks":"snapshot","register":null,"key":null,"marker":null,'),
+  );
   for (const banned of [TEST_KEY_HEX, 'KC_TEST', kcr.keys.other.public_key_hex]) assert.equal(release.includes(banned), false);
   assert.ok(all('test').includes('KC_TEST_REGISTRY_DO_NOT_SHIP'));
   assert.equal(CONFIG.key, null);
   assert.deepEqual(await pinnedKey(null), { why: 'no-key' });
-  const bad = (values) => {
-    const path = join(scratch, 'bad.json');
+  const plain = { host: 'a.example', base: '', checks: 'proof', register: '', key: 'ab'.repeat(32), marker: null };
+  const write = (values) => {
+    const path = join(scratch, 'one.json');
     writeFileSync(path, JSON.stringify(values));
-    assert.throws(() => buildFiles(path));
+    return path;
   };
+  const bad = (values) => assert.throws(() => buildFiles(write({ ...plain, ...values })));
+  buildFiles(write(plain));
+  buildFiles(write({ ...plain, base: '/a/b-1', checks: 'snapshot', register: 'https://r.example:8443', key: null }));
+  bad({ base: '/' });
+  bad({ base: '/a/' });
+  bad({ base: 'a' });
+  bad({ base: '/..' });
+  bad({ base: null });
+  bad({ checks: 'both' });
+  bad({ register: 'http://r.example' });
+  bad({ register: 'https://r.example/' });
+  bad({ register: 'https://r.example; img-src *' });
+  bad({ register: undefined });
   bad({ host: 'a.example', key: TEST_KEY_HEX, marker: null });
   bad({ host: 'a.example', key: 'ab'.repeat(32), marker: 'KC_TEST_REGISTRY_DO_NOT_SHIP' });
   bad({ host: 'a.example', key: 'AB'.repeat(32), marker: null });
   bad({ host: null, key: 'ab'.repeat(32), marker: null });
-  bad({ host: 'a.example', key: null, marker: null });
   bad({ host: 'a.example/"', key: 'ab'.repeat(32), marker: null });
-  bad({ key: null, marker: null });
+  bad({ host: undefined });
 });
 
 test('the sources hold no randomness, markup strings, storage, cookies or other hosts', () => {

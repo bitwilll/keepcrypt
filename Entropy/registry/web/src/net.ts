@@ -1,6 +1,7 @@
-// The page's only requests, all to its own origin: the bucket proof, the latest snapshot, a registration.
-// No cookie, referrer, credential or cached answer goes with any of them. The fragment is never sent: a proof
-// request holds the first 5 hex characters of T and nothing else.
+// The page's only requests, to its own origin under its own base path: the bucket proof or the latest snapshot,
+// and a registration, which may go to another origin the build names (config.ts). No cookie, referrer,
+// credential or cached answer goes with any of them. The fragment is never sent: a proof request holds the first
+// 5 hex characters of T and nothing else, and a snapshot request holds nothing of it.
 import { MAX_RECORD_BYTES } from './proof.ts';
 import { MAX_SNAPSHOT_BYTES } from './snapshot.ts';
 
@@ -63,13 +64,13 @@ async function getBytes(fetcher: Fetch, url: string, most: number): Promise<Fetc
 }
 
 /** The proof of one bucket, by its 5 lowercase hex characters. */
-export function fetchProof(fetcher: Fetch, prefix: string): Promise<Fetched> {
+export function fetchProof(fetcher: Fetch, base: string, prefix: string): Promise<Fetched> {
   if (!/^[0-9a-f]{5}$/.test(prefix)) throw new Error('not a prefix');
-  return getBytes(fetcher, `/v1/proof/${prefix}`, MAX_RECORD_BYTES);
+  return getBytes(fetcher, `${base}/v1/proof/${prefix}`, MAX_RECORD_BYTES);
 }
 
-export function fetchSnapshot(fetcher: Fetch): Promise<Fetched> {
-  return getBytes(fetcher, '/v1/snapshot/latest', MAX_SNAPSHOT_BYTES);
+export function fetchSnapshot(fetcher: Fetch, base: string): Promise<Fetched> {
+  return getBytes(fetcher, `${base}/v1/snapshot/latest`, MAX_SNAPSHOT_BYTES);
 }
 
 export type Registered =
@@ -78,17 +79,24 @@ export type Registered =
   | { readonly kind: 'status'; readonly status: number }
   | { readonly kind: 'broken' };
 
+/** Where a registration goes: under the page's own base, or at the other origin the build names. */
+export function registerUrl(base: string, register: string): string {
+  return `${register === '' ? base : register}/v1/register`;
+}
+
 /** Posts a registration; the answer must be exactly `{"count": 1 to 65535}`. */
 export async function postRegistration(
   fetcher: Fetch,
+  url: string,
   code: string,
   day: number,
   nonce: string,
 ): Promise<Registered> {
   let response: Response;
   try {
-    response = await fetcher('/v1/register', {
+    response = await fetcher(url, {
       ...OPTIONS,
+      mode: url.startsWith('/') ? 'same-origin' : 'cors',
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code, day, nonce }),

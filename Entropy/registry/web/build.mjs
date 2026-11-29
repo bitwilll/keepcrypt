@@ -1,4 +1,4 @@
-// Builds registry/web/dist with plain Node (26 or newer), no packages:
+// Builds registry/web/dist with plain Node (24 or newer), no packages:
 //
 //   node build.mjs [--config config.release.json] [--out dist]
 //
@@ -7,6 +7,7 @@
 //   worker's is in the page script (src/workers.ts), and the service worker's list holds every file's.
 // - Writes dist/dist-manifest.json: every other file, the URL paths the server answers with it, its media
 //   type and its SHA-256. The server serves those paths and no others.
+// - Puts the configuration's `base` before every path, and its `register` origin in the policy.
 // - Uses no clock, no randomness and no environment: two builds are byte-identical.
 // - The default configuration pins no key, so the page always answers "Cannot check".
 import { createHash } from 'node:crypto';
@@ -20,24 +21,37 @@ const SRC = join(HERE, 'src');
 const TEST_KEY = '42e9fa0e206d4bdf410f987ac7ded54fb02fb49ef277cc425d5fdfdb72c3b94b';
 const TEST_MARKER = 'KC_TEST_REGISTRY_DO_NOT_SHIP';
 
-/** The policy of the page's <meta>; the server's header adds frame-ancestors, which a <meta> cannot set. */
-export const CSP =
-  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; " +
-  "manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'";
+/**
+ * The policy of the page's <meta>; the host's header adds frame-ancestors, which a <meta> cannot set. A
+ * registration at another origin is the one connection that leaves the page's own.
+ */
+export function cspOf({ register }) {
+  const connect = register === null || register === '' ? "'self'" : `'self' ${register}`;
+  return (
+    `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ${connect}; ` +
+    "manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"
+  );
+}
+export const CSP = cspOf({ register: null });
 
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 const integrity = (data) => `sha384-${createHash('sha384').update(data).digest('base64')}`;
 
-function readConfig(path) {
+export function readConfig(path) {
   const config = JSON.parse(readFileSync(path, 'utf8'));
-  if (Object.keys(config).sort().join() !== 'host,key,marker') throw new Error(`${path}: needs host, key and marker alone`);
-  const { host, key, marker } = config;
+  if (Object.keys(config).sort().join() !== 'base,checks,host,key,marker,register') {
+    throw new Error(`${path}: needs host, base, checks, register, key and marker alone`);
+  }
+  const { host, base, checks, register, key, marker } = config;
   if (key !== null && !/^[0-9a-f]{64}$/.test(key)) throw new Error(`${path}: key is not 64 lowercase hex or null`);
   if (host !== null && !/^[a-z0-9.-]+(:\d+)?$/.test(host)) throw new Error(`${path}: host`);
-  if ((key === null) !== (host === null)) throw new Error(`${path}: host and key go together`);
+  if (key !== null && host === null) throw new Error(`${path}: a key without a host`);
+  if (typeof base !== 'string' || !/^(\/[a-z0-9-]+)*$/.test(base)) throw new Error(`${path}: base`);
+  if (checks !== 'proof' && checks !== 'snapshot') throw new Error(`${path}: checks`);
+  if (register !== null && !/^(https:\/\/[a-z0-9.-]+(:\d+)?)?$/.test(register)) throw new Error(`${path}: register`);
   // The test key and its marker go together, so a release that held either would show the marker.
   if (marker !== (key === TEST_KEY ? TEST_MARKER : null)) throw new Error(`${path}: marker`);
-  return { host, key, marker };
+  return { host, base, checks, register, key, marker };
 }
 
 const IMPORT = /^import (type )?\{[^}]*\} from '\.\/([a-z]+\.ts)';\n/gm;
@@ -83,6 +97,7 @@ function bundle(entry, replaced, head = '') {
 /** The whole build, as file name to { data, urls, type }. */
 export function buildFiles(configPath) {
   const config = readConfig(configPath);
+  const { base } = config;
   const files = new Map();
   const add = (path, urls, type, data) => files.set(path, { urls, type, data: Buffer.from(data) });
   const hashed = (stem, extension, data) => `${stem}-${sha256(data).slice(0, 16)}.${extension}`;
@@ -90,31 +105,34 @@ export function buildFiles(configPath) {
 
   const worker = bundle('worker.ts', {});
   const workerPath = hashed('worker', 'js', worker);
-  add(workerPath, [`/${workerPath}`], JS, worker);
+  add(workerPath, [`${base}/${workerPath}`], JS, worker);
 
-  const pinned = { ...config, workerUrl: `/${workerPath}`, workerIntegrity: integrity(worker) };
+  const pinned = { ...config, workerUrl: `${base}/${workerPath}`, workerIntegrity: integrity(worker) };
   const app = bundle('main.ts', { 'config.ts': `export const CONFIG = ${JSON.stringify(pinned)};\n` });
   const appPath = hashed('app', 'js', app);
-  add(appPath, [`/${appPath}`], JS, app);
+  add(appPath, [`${base}/${appPath}`], JS, app);
 
   const style = readFileSync(join(SRC, 'style.css'), 'utf8');
   const stylePath = hashed('style', 'css', style);
-  add(stylePath, [`/${stylePath}`], 'text/css; charset=utf-8', style);
+  add(stylePath, [`${base}/${stylePath}`], 'text/css; charset=utf-8', style);
 
   const values = {
-    CSP,
-    APP: `/${appPath}`,
+    BASE: base,
+    CSP: cspOf(config),
+    APP: `${base}/${appPath}`,
     APP_INTEGRITY: integrity(app),
-    STYLE: `/${stylePath}`,
+    STYLE: `${base}/${stylePath}`,
     STYLE_INTEGRITY: integrity(style),
   };
-  const html = readFileSync(join(SRC, 'index.html'), 'utf8').replace(/\{\{(\w+)\}\}/g, (_, name) => {
-    if (!Object.hasOwn(values, name)) throw new Error(`index.html: ${name}`);
-    return values[name];
-  });
-  add('index.html', ['/', '/check', '/register'], 'text/html; charset=utf-8', html);
-  add('icon.svg', ['/icon.svg'], 'image/svg+xml', readFileSync(join(SRC, 'icon.svg')));
-  add('app.webmanifest', ['/app.webmanifest'], 'application/manifest+json', readFileSync(join(SRC, 'app.webmanifest')));
+  const filled = (name) =>
+    readFileSync(join(SRC, name), 'utf8').replace(/\{\{(\w+)\}\}/g, (_, value) => {
+      if (!Object.hasOwn(values, value)) throw new Error(`${name}: ${value}`);
+      return values[value];
+    });
+  const pages = [`${base}/`, `${base}/check`, `${base}/register`];
+  add('index.html', pages, 'text/html; charset=utf-8', filled('index.html'));
+  add('icon.svg', [`${base}/icon.svg`], 'image/svg+xml', readFileSync(join(SRC, 'icon.svg')));
+  add('app.webmanifest', [`${base}/app.webmanifest`], 'application/manifest+json', filled('app.webmanifest'));
 
   // The service worker caches each file once, by its first path, and answers every path it has.
   const names = [...files.keys()].sort();
@@ -124,7 +142,7 @@ export function buildFiles(configPath) {
   const head =
     `const PAGE_FILES = ${JSON.stringify(pageFiles)};\nconst PAGE_PATHS = ${JSON.stringify(pagePaths)};\n` +
     `const PAGE_CACHE = ${JSON.stringify(cache)};\n`;
-  add('sw.js', ['/sw.js'], JS, bundle('sw.ts', {}, head));
+  add('sw.js', [`${base}/sw.js`], JS, bundle('sw.ts', {}, head));
 
   const listed = [...files.keys()].sort().map((path) => {
     const { urls, type, data } = files.get(path);

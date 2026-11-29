@@ -1,5 +1,8 @@
 {
-  "host": null,
+  "host": "nocash.org",
+  "base": "/keepcryptdb",
+  "checks": "snapshot",
+  "register": null,
   "key": null,
   "marker": null
 }

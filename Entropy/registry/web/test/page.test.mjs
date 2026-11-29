@@ -2,17 +2,20 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+import { buildFiles } from '../build.mjs';
 import { toHex } from '../src/bytes.ts';
 import { ageInDays, dateFromNumber, dateOfClock, dateText } from '../src/date.ts';
 import { answerCheck } from '../src/decide.ts';
 import { parseCheck, parseRegister } from '../src/fragment.ts';
 import { bucketAt } from '../src/merkle.ts';
-import { fetchProof, fetchSnapshot, postRegistration } from '../src/net.ts';
+import { fetchProof, fetchSnapshot, postRegistration, registerUrl } from '../src/net.ts';
 import { checkPow, powHolds, searchPow, startNonce } from '../src/pow.ts';
 import { buildKcp1, kcp1OfRecord, MAX_RECORD_BYTES, verifyProof } from '../src/proof.ts';
 import { savedHeader, savedProof, SNAPSHOT_CACHE, updateSaved } from '../src/saved.ts';
 import { verifySnapshot } from '../src/snapshot.ts';
-import { countLines, sayAnswer, sayRegistered, sayUpdate } from '../src/words.ts';
+import { countLines, sayAnswer, sayRegistered, sayUpdate, whatIsSent } from '../src/words.ts';
 import {
   fakeCaches,
   hex,
@@ -126,13 +129,16 @@ function ask(overrides = {}, nonce = N, tag = T) {
   const inputs = {
     keyHex: TEST_KEY_HEX,
     today,
-    fetchProof: async (prefix) => {
-      asked.push(prefix);
-      return bytes(proofOf('clear-shared-prefix'));
-    },
     savedProof: async () => ({ kind: 'none' }),
     ...overrides,
   };
+  const fetchOne =
+    overrides.fetchProof ??
+    (async (prefix) => {
+      asked.push(prefix);
+      return bytes(proofOf('clear-shared-prefix'));
+    });
+  inputs.asking ??= { checks: 'proof', fetchProof: fetchOne };
   return answerCheck(parseCheck(`#t=${tag}${nonce === null ? '' : `&n=${nonce}`}`), inputs).then((answer) => ({
     ...answer,
     asked,
@@ -292,14 +298,14 @@ function fakeFetch(body, status = 200) {
 
 test('requests hold only the prefix or the registration, and nothing is cached or credentialed', async () => {
   const proof = fakeFetch(new Uint8Array(1024));
-  assert.equal((await fetchProof(proof.fetcher, '2b810')).kind, 'bytes');
+  assert.equal((await fetchProof(proof.fetcher, '', '2b810')).kind, 'bytes');
   assert.equal(proof.calls[0].url, '/v1/proof/2b810');
-  for (const prefix of ['2B810', '2b81', '2b8103', '../..']) assert.throws(() => fetchProof(proof.fetcher, prefix));
+  for (const prefix of ['2B810', '2b81', '2b8103', '../..']) assert.throws(() => fetchProof(proof.fetcher, '', prefix));
   const snapshot = fakeFetch(new Uint8Array(10));
-  await fetchSnapshot(snapshot.fetcher);
+  await fetchSnapshot(snapshot.fetcher, '');
   assert.equal(snapshot.calls[0].url, '/v1/snapshot/latest');
   const post = fakeFetch('{"count":1}');
-  assert.deepEqual(await postRegistration(post.fetcher, CODE, 20261129, '00000000000000ff'), { kind: 'count', count: 1 });
+  assert.deepEqual(await postRegistration(post.fetcher, '/v1/register', CODE, 20261129, '00000000000000ff'), { kind: 'count', count: 1 });
   assert.equal(post.calls[0].url, '/v1/register');
   assert.equal(post.calls[0].init.method, 'POST');
   assert.equal(post.calls[0].init.body, `{"code":"${CODE}","day":20261129,"nonce":"00000000000000ff"}`);
@@ -310,18 +316,18 @@ test('requests hold only the prefix or the registration, and nothing is cached o
     assert.equal(init.redirect, 'error');
     assert.equal(init.referrerPolicy, 'no-referrer');
   }
-  assert.equal((await fetchProof(fakeFetch(new Uint8Array(MAX_RECORD_BYTES + 1)).fetcher, '2b810')).kind, 'broken');
-  assert.deepEqual(await fetchProof(fakeFetch('', 503).fetcher, '2b810'), { kind: 'status', status: 503 });
-  assert.equal((await fetchProof(async () => Promise.reject(new TypeError('x')), '2b810')).kind, 'offline');
+  assert.equal((await fetchProof(fakeFetch(new Uint8Array(MAX_RECORD_BYTES + 1)).fetcher, '', '2b810')).kind, 'broken');
+  assert.deepEqual(await fetchProof(fakeFetch('', 503).fetcher, '', '2b810'), { kind: 'status', status: 503 });
+  assert.equal((await fetchProof(async () => Promise.reject(new TypeError('x')), '', '2b810')).kind, 'offline');
 });
 
 test('a registration’s answer is read strictly', async () => {
   for (const body of ['{"count":0}', '{"count":65536}', '{"count":1.5}', '{"count":"1"}', '{"count":1,"x":2}', '[1]', 'null', '1', 'x', '', ' '.repeat(300)]) {
-    assert.equal((await postRegistration(fakeFetch(body).fetcher, CODE, 1, '0')).kind, 'broken', body);
+    assert.equal((await postRegistration(fakeFetch(body).fetcher, '/v1/register', CODE, 1, '0')).kind, 'broken', body);
   }
-  assert.deepEqual(await postRegistration(fakeFetch('{"count":65535}').fetcher, CODE, 1, '0'), { kind: 'count', count: 65_535 });
+  assert.deepEqual(await postRegistration(fakeFetch('{"count":65535}').fetcher, '/v1/register', CODE, 1, '0'), { kind: 'count', count: 65_535 });
   for (const status of [400, 403, 429, 503]) {
-    assert.deepEqual(await postRegistration(fakeFetch('', status).fetcher, CODE, 1, '0'), { kind: 'status', status });
+    assert.deepEqual(await postRegistration(fakeFetch('', status).fetcher, '/v1/register', CODE, 1, '0'), { kind: 'status', status });
     assert.equal(sayRegistered({ kind: 'status', status }, 'X').title, 'Not registered');
   }
   assert.equal(sayRegistered({ kind: 'count', count: 1 }, 'X').title, 'Registered');
@@ -439,4 +445,159 @@ test('a proof built offline equals the one the registry’s file would hold', as
   const answer = await ask({ fetchProof: async () => bytes(proof.kcp1) }, null);
   assert.equal(answer.kind, 'count');
   assert.equal(answer.count, 2);
+});
+
+/** A check in snapshot mode against a registry that answers `body`, with every request recorded. */
+async function askWhole(body, { nonce = N, status = 200, base = '/keepcryptdb', ...overrides } = {}) {
+  const { calls, fetcher } = fakeFetch(body, status);
+  const answer = await ask(
+    { asking: { checks: 'snapshot', fetchSnapshot: () => fetchSnapshot(fetcher, base), rooter: quickRooter }, ...overrides },
+    nonce,
+  );
+  return { answer, calls };
+}
+
+test('snapshot mode: the whole snapshot answers, and no request holds any part of T, n or the code', async () => {
+  const file = (name) => hex(named(kcr.snapshots, name).kcr_hex);
+  const go = await askWhole(file('small'));
+  assert.equal(go.answer.kind, 'go');
+  assert.equal(go.answer.code, 'CF94-BCAJ');
+  assert.equal(go.answer.qrText, (await ask()).qrText);
+  assert.equal(go.answer.facts.source, 'snapshot');
+  assert.match(sayAnswer(go.answer).lines.at(-1), /whole registry, downloaded and verified just now: snapshot No\. 2, dated 2026-03-01\. No part of your seal was sent/);
+  const stop = await askWhole(file('with-vector-1'));
+  assert.equal(stop.answer.kind, 'stop');
+  assertNoCode(stop.answer);
+  const count = await askWhole(file('with-vector-1'), { nonce: null });
+  assert.deepEqual([count.answer.kind, count.answer.count], ['count', 1]);
+  assertNoCode(count.answer);
+  assert.equal((await askWhole(file('small'), { nonce: null })).answer.kind, 'clear');
+  const others = [await askWhole('', { status: 404 }), await askWhole(file('wrong-key')), await askWhole(file('root-mismatch'))];
+  assert.deepEqual(others.map(({ answer }) => answer.cannot.why), ['status', 'bad-data', 'bad-data']);
+  assert.match(sayAnswer(others[0].answer).lines[0], /no snapshot to answer from yet \(404\)/);
+  for (const { answer, calls } of [go, stop, count, ...others]) {
+    if (answer.kind === 'cannot') assertNoCode(answer);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, '/keepcryptdb/v1/snapshot/latest');
+    assert.deepEqual(calls[0].init, {
+      mode: 'same-origin',
+      credentials: 'omit',
+      cache: 'no-store',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+    });
+    const sent = JSON.stringify(calls).toLowerCase();
+    for (const part of [T.slice(0, 5), N, CODE.slice(0, 5).toLowerCase(), seed.seal_id.toLowerCase()]) {
+      assert.equal(sent.includes(part), false, part);
+    }
+  }
+  // Without a key nothing is asked at all.
+  const none = await askWhole(file('small'), { keyHex: null });
+  assert.equal(none.answer.cannot.why, 'no-key');
+  assert.equal(none.calls.length, 0);
+  // A worker that fails fails the check.
+  const failing = { checks: 'snapshot', fetchSnapshot: async () => ({ kind: 'bytes', bytes: file('small') }), rooter: async () => Promise.reject(new Error('worker')) };
+  assert.equal((await ask({ asking: failing })).cannot.why, 'internal');
+  assert.match(whatIsSent('snapshot').join(' '), /No part of your seal is sent, not even a prefix/);
+  assert.match(whatIsSent('snapshot').join(' '), /keeps request logs/);
+  assert.match(whatIsSent('proof').join(' '), /20 bits/);
+});
+
+test('snapshot mode keeps the saved copy’s rules', async () => {
+  const file = (name) => hex(named(kcr.snapshots, name).kcr_hex);
+  const caches = fakeCaches();
+  await updateSaved(caches, key, { kind: 'bytes', bytes: file('with-vector-1') }, today, quickRooter);
+  const saved = { savedProof: (bucket) => savedProof(caches, bucket) };
+  assert.equal((await askWhole(file('small'), saved)).answer.cannot.why, 'older');
+  assert.equal((await askWhole('', { ...saved, status: 500 })).answer.cannot.why, 'status');
+  const offline = { checks: 'snapshot', fetchSnapshot: async () => ({ kind: 'offline' }), rooter: quickRooter };
+  const answer = await ask({ asking: offline, ...saved });
+  assert.deepEqual([answer.kind, answer.facts.source], ['stop', 'saved']);
+});
+
+test('requests carry the base path, and a registration its own origin', async () => {
+  const proof = fakeFetch(new Uint8Array(1024));
+  await fetchProof(proof.fetcher, '/keepcryptdb', '2b810');
+  assert.equal(proof.calls[0].url, '/keepcryptdb/v1/proof/2b810');
+  assert.equal(registerUrl('', ''), '/v1/register');
+  assert.equal(registerUrl('/keepcryptdb', ''), '/keepcryptdb/v1/register');
+  assert.equal(registerUrl('/keepcryptdb', 'https://r.example'), 'https://r.example/v1/register');
+  for (const [url, mode] of [['/v1/register', 'same-origin'], ['https://r.example/v1/register', 'cors']]) {
+    const post = fakeFetch('{"count":1}');
+    await postRegistration(post.fetcher, url, CODE, 1, '0');
+    assert.deepEqual([post.calls[0].url, post.calls[0].init.mode, post.calls[0].init.credentials], [url, mode, 'omit']);
+  }
+});
+
+/** Runs a build’s page script over a page of stub elements; returns the text shown and the requests made. */
+async function openPage(build, url) {
+  const files = buildFiles(fileURLToPath(new URL(`../config.${build}.json`, import.meta.url)));
+  const app = [...files.keys()].find((name) => name.startsWith('app-'));
+  const requests = [];
+  const make = () => ({
+    parts: [],
+    setAttribute() {},
+    addEventListener() {},
+    focus() {},
+    append(...more) {
+      this.parts.push(...more);
+    },
+    prepend() {},
+    replaceChildren(...all) {
+      this.parts = all;
+    },
+  });
+  const text = (part) => (typeof part === 'string' ? part : [part.textContent ?? '', ...part.parts.map(text)].join(' '));
+  const main = make();
+  const at = new URL(url);
+  let replaced = null;
+  const context = {
+    crypto, Uint8Array, DataView, TextEncoder, TextDecoder, Date, Promise, BigInt, Math, Error, URL,
+    navigator: { hardwareConcurrency: 2 },
+    matchMedia: () => ({ matches: false }),
+    addEventListener() {},
+    location: { hash: at.hash, pathname: at.pathname, href: at.href },
+    history: { replaceState: (_s, _t, path) => (replaced = path) },
+    fetch: async (...all) => {
+      requests.push(all);
+      throw new TypeError('offline');
+    },
+    Worker: class {
+      constructor() {
+        requests.push('worker');
+      }
+    },
+    document: {
+      title: '',
+      body: make(),
+      getElementById: (id) => (id === 'main' ? main : make()),
+      createElement: make,
+      createElementNS: make,
+    },
+  };
+  context.globalThis = context;
+  vm.runInNewContext(files.get(app).data.toString(), context);
+  for (let i = 0; i < 100; i++) await new Promise((done) => setImmediate(done));
+  return { text: text(main), requests, replaced };
+}
+
+test('the release page: registration closed and every check “Cannot check”, with no request at all', async () => {
+  const closed = await openPage('release', `https://nocash.org/keepcryptdb/register#c=${CODE}`);
+  assert.match(closed.text, /Registration is not open yet/);
+  assert.match(closed.text, /Nothing was sent/);
+  assert.equal(closed.text.includes(CODE), false);
+  assert.equal(closed.replaced, '/keepcryptdb/register');
+  const check = await openPage('release', `https://nocash.org/keepcryptdb/check#t=${T}&n=${N}`);
+  assert.match(check.text, /Cannot check/);
+  assert.match(check.text, /no registry key/);
+  const bad = await openPage('release', `https://nocash.org/keepcryptdb/check#t=${T}0`);
+  assert.match(bad.text, /Not a seal link/);
+  // Outside the base, the page is no page of its own.
+  assert.match((await openPage('release', `https://nocash.org/check#t=${T}`)).text, /Not a seal link/);
+  for (const { requests } of [closed, check, bad]) assert.deepEqual(requests, []);
+  const open = await openPage('test', `https://registry.test/register#c=${CODE}`);
+  assert.match(open.text, /Register this seal/);
+  assert.deepEqual(open.requests, []);
+  const home = await openPage('release', 'https://nocash.org/keepcryptdb/');
+  assert.match(home.text, /No part of your seal is sent/);
 });

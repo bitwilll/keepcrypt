@@ -2,7 +2,7 @@
   "name": "keepcrypt-registry-web",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=26" },
+  "engines": { "node": ">=24" },
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test 'test/*.test.mjs'"

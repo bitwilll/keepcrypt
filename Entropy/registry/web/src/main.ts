@@ -1,16 +1,17 @@
 // The page: /check, /register, and / (what it is, and the offline checker).
 import { CONFIG } from './config.ts';
 import { dateOfClock, dateText, dateToNumber } from './date.ts';
-import { answerCheck, pinnedKey } from './decide.ts';
+import { type Asking, answerCheck, pinnedKey } from './decide.ts';
 import { type CheckRequest, parseCheck, parseRegister } from './fragment.ts';
-import { fetchProof, fetchSnapshot, postRegistration } from './net.ts';
+import { fetchProof, fetchSnapshot, postRegistration, registerUrl } from './net.ts';
 import { savedHeader, savedProof, updateSaved } from './saved.ts';
 import { sealId, tagOfCode } from './seal.ts';
 import { button, el, goAhead, sealCard, show, showSaid } from './view.ts';
-import { sayAnswer, sayRegistered, sayUpdate } from './words.ts';
+import { sayAnswer, sayRegistered, sayUpdate, whatIsSent } from './words.ts';
 import { startNonce } from './pow.ts';
 import { powInWorker, rooterOver } from './workers.ts';
 
+const { base, register: registerAt } = CONFIG;
 const script = { url: CONFIG.workerUrl, integrity: CONFIG.workerIntegrity };
 const today = () => dateOfClock(Date.now());
 const fetcher = (url: string, init: RequestInit) => fetch(url, init);
@@ -24,16 +25,33 @@ function cacheApi(): CacheStorage | null {
   }
 }
 
+const asking: Asking =
+  CONFIG.checks === 'proof'
+    ? { checks: 'proof', fetchProof: (prefix) => fetchProof(fetcher, base, prefix) }
+    : {
+        checks: 'snapshot',
+        fetchSnapshot: () => fetchSnapshot(fetcher, base),
+        rooter: rooterOver(script, navigator.hardwareConcurrency),
+      };
+
+function registerServiceWorker(): Promise<ServiceWorkerRegistration> {
+  return navigator.serviceWorker.register(`${base}/sw.js`, { scope: `${base}/`, updateViaCache: 'none' });
+}
+
 /** Counts the pages shown, so a slow answer never replaces a later page. */
 let turn = 0;
 
 async function checkPage(request: CheckRequest): Promise<void> {
   const mine = ++turn;
-  show('Checking', el('p', {}, 'Checking the seal against the registry…'), sealCard(request.tag));
+  const doing =
+    CONFIG.checks === 'proof'
+      ? 'Checking the seal against the registry…'
+      : 'Downloading the whole registry and verifying it on this device. This can take a minute…';
+  show('Checking', el('p', {}, doing), sealCard(request.tag));
   const answer = await answerCheck(request, {
     keyHex: CONFIG.key,
     today: today(),
-    fetchProof: (prefix) => fetchProof(fetcher, prefix),
+    asking,
     savedProof: (bucket) => savedProof(cacheApi(), bucket),
   });
   if (mine !== turn) return;
@@ -46,6 +64,15 @@ async function checkPage(request: CheckRequest): Promise<void> {
 
 async function registerPage(code: string): Promise<void> {
   const mine = ++turn;
+  if (registerAt === null) {
+    show(
+      'Registration is not open yet',
+      el('p', { class: 'lead' }, 'Nothing was sent, and this seal was not registered.'),
+      el('p', {}, 'Registration is optional: your wallet and your seal check do not depend on it.'),
+      el('p', {}, 'Never post the code in this link: anyone who has it can file a false collision report.'),
+    );
+    return;
+  }
   if (CONFIG.key === null) {
     show('Cannot register', el('p', {}, 'This copy of the page is not set up for a registry.'));
     return;
@@ -68,7 +95,7 @@ async function registerPage(code: string): Promise<void> {
         proof = { day, nonce };
       }
       status.textContent = 'Sending…';
-      const result = await postRegistration(fetcher, code, proof.day, proof.nonce);
+      const result = await postRegistration(fetcher, registerUrl(base, registerAt), code, proof.day, proof.nonce);
       if (mine !== turn) return;
       const said = sayRegistered(result, id);
       if (result.kind === 'count') {
@@ -151,10 +178,10 @@ async function offlineSection(): Promise<HTMLElement> {
     press.disabled = true;
     try {
       status.textContent = 'Saving this page…';
-      await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' });
+      await registerServiceWorker();
       await navigator.serviceWorker.ready;
       status.textContent = 'Downloading the snapshot…';
-      const fetched = await fetchSnapshot(fetcher);
+      const fetched = await fetchSnapshot(fetcher, base);
       status.textContent = 'Verifying the whole snapshot. This can take a minute…';
       const rooter = rooterOver(script, navigator.hardwareConcurrency);
       status.textContent = sayUpdate(await updateSaved(caches, key, fetched, today(), rooter));
@@ -177,7 +204,7 @@ async function homePage(): Promise<void> {
   show(
     'Check a seal',
     el('p', { class: 'lead' }, 'Scan the check QR on your KeepCrypt device to see whether anyone has registered the same seal.'),
-    el('p', {}, 'On a check, the part of the link after # never leaves this device. The registry is asked for 20 bits of the seal’s 256, no more.'),
+    ...whatIsSent(CONFIG.checks).map((line) => el('p', {}, line)),
     el('p', {}, 'A check is an alarm for a badly broken generator. It is not proof that a seed is strong.'),
     offline,
   );
@@ -189,7 +216,7 @@ function badLink(): void {
     'Not a seal link',
     el('p', { class: 'lead' }, 'This link holds no seal this page can read. Nothing was checked or sent.'),
     el('p', {}, 'Scan the QR code on your device again.'),
-    el('p', {}, el('a', { href: '/' }, 'About this page and the offline checker')),
+    el('p', {}, el('a', { href: `${base}/` }, 'About this page and the offline checker')),
   );
 }
 
@@ -197,15 +224,15 @@ function badLink(): void {
 function start(): void {
   const { hash, pathname } = location;
   if (hash !== '' || location.href.endsWith('#')) history.replaceState(null, '', pathname);
-  if (pathname === '/check') {
+  if (pathname === `${base}/check`) {
     const request = parseCheck(hash);
     if (request === null) badLink();
     else void checkPage(request);
-  } else if (pathname === '/register') {
+  } else if (pathname === `${base}/register`) {
     const code = parseRegister(hash);
     if (code === null) badLink();
     else registerPage(code).catch(() => show('Cannot register', el('p', {}, 'This browser cannot do the registration’s work.')));
-  } else if (pathname === '/' && hash === '') {
+  } else if ((pathname === `${base}/` || pathname === base) && hash === '') {
     void homePage();
   } else {
     badLink();
@@ -228,7 +255,7 @@ function registryLine(): void {
 /** An installed checker saves its page without a press: it is on the device because its owner put it there. */
 function saveWhenInstalled(): void {
   if (!('serviceWorker' in navigator) || !matchMedia('(display-mode: standalone)').matches) return;
-  navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).catch(() => {});
+  registerServiceWorker().catch(() => {});
 }
 
 testBanner();

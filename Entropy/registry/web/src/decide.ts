@@ -7,13 +7,14 @@ import { type RegistryDate, ageInDays, FRESH_DAYS } from './date.ts';
 import type { CheckRequest } from './fragment.ts';
 import { bucketAt } from './merkle.ts';
 import type { Fetched } from './net.ts';
-import { type VerifiedProof, kcp1OfRecord, verifyProof } from './proof.ts';
+import { type VerifiedProof, buildKcp1, kcp1OfRecord, verifyProof } from './proof.ts';
 import type { SavedProof } from './saved.ts';
 import { goAheadCode, sealId } from './seal.ts';
-import { BadData, type DataError, findCount } from './snapshot.ts';
+import { BadData, type ChunkRooter, type DataError, findCount, verifySnapshot } from './snapshot.ts';
 import { proofQrText } from './ur.ts';
 
-export type Source = 'network' | 'saved';
+/** A bucket proof from the registry, the whole snapshot from the registry, or the saved copy. */
+export type Source = 'network' | 'snapshot' | 'saved';
 
 /** Why nothing was answered. */
 export type Cannot =
@@ -50,11 +51,16 @@ export type Answer =
   | { readonly kind: 'count'; readonly facts: Facts; readonly count: number }
   | { readonly kind: 'cannot'; readonly sealId: string; readonly recheck: boolean; readonly cannot: Cannot };
 
+/** How the registry is asked: for one bucket by its 20-bit prefix, or for the whole snapshot, with nothing of T. */
+export type Asking =
+  | { readonly checks: 'proof'; readonly fetchProof: (prefix: string) => Promise<Fetched> }
+  | { readonly checks: 'snapshot'; readonly fetchSnapshot: () => Promise<Fetched>; readonly rooter: ChunkRooter };
+
 export interface Inputs {
   /** The pinned key's 64 hex characters, or null: nothing can be checked. */
   readonly keyHex: string | null;
   readonly today: RegistryDate;
-  readonly fetchProof: (prefix: string) => Promise<Fetched>;
+  readonly asking: Asking;
   readonly savedProof: (bucket: number) => Promise<SavedProof>;
 }
 
@@ -77,13 +83,13 @@ interface Evidence {
 
 /** Verifies a proof for `bucket`, or says why not. */
 async function evidenceOf(
-  kcp1: () => Uint8Array,
+  kcp1: () => Promise<Uint8Array>,
   source: Source,
   bucket: number,
   key: RegistryKey,
 ): Promise<Evidence | Cannot> {
   try {
-    const proof = await verifyProof(kcp1(), key);
+    const proof = await verifyProof(await kcp1(), key);
     return proof.bucket === bucket ? { proof, source } : { why: 'wrong-bucket', source };
   } catch (e) {
     if (e instanceof BadData) return { why: 'bad-data', code: e.code, source };
@@ -92,11 +98,19 @@ async function evidenceOf(
   }
 }
 
+/** The KCP1 bytes of one bucket in the registry's answer. A whole snapshot is verified whole first. */
+async function answeredKcp1(asking: Asking, bytes: Uint8Array, bucket: number, key: RegistryKey): Promise<Uint8Array> {
+  if (asking.checks === 'proof') return kcp1OfRecord(bytes);
+  const snapshot = await verifySnapshot(bytes, key, asking.rooter);
+  return buildKcp1(snapshot.file, snapshot.chunkRoots, bucket);
+}
+
 /**
  * The evidence to answer from. The registry's, unless the registry gave no answer at all: then the saved
  * copy's. A registry answer older than the saved copy, or another under the same number, is refused.
  */
 async function chooseEvidence(
+  asking: Asking,
   fetched: Fetched,
   saved: SavedProof,
   bucket: number,
@@ -106,12 +120,13 @@ async function chooseEvidence(
   if (fetched.kind === 'broken') return { why: 'broken' };
   const held: Evidence | Cannot | null =
     saved.kind === 'proof'
-      ? await evidenceOf(() => saved.kcp1, 'saved', bucket, key)
+      ? await evidenceOf(async () => saved.kcp1, 'saved', bucket, key)
       : saved.kind === 'broken'
         ? { why: 'saved-broken' }
         : null;
   if (fetched.kind === 'offline') return held ?? { why: 'offline' };
-  const found = await evidenceOf(() => kcp1OfRecord(fetched.bytes), 'network', bucket, key);
+  const source = asking.checks === 'proof' ? 'network' : 'snapshot';
+  const found = await evidenceOf(() => answeredKcp1(asking, fetched.bytes, bucket, key), source, bucket, key);
   if ('why' in found || held === null || 'why' in held) return found;
   const [now, before] = [found.proof.header, held.proof.header];
   if (now.number < before.number) return { why: 'older', date: now.date, heldDate: before.date };
@@ -130,11 +145,12 @@ async function answerWith(request: CheckRequest, inputs: Inputs): Promise<Answer
   if ('why' in key) return cannot(key);
 
   const bucket = bucketAt(request.tag, 0);
+  const { asking } = inputs;
   const [fetched, saved] = await Promise.all([
-    inputs.fetchProof(bucket.toString(16).padStart(5, '0')),
+    asking.checks === 'proof' ? asking.fetchProof(bucket.toString(16).padStart(5, '0')) : asking.fetchSnapshot(),
     inputs.savedProof(bucket),
   ]);
-  const evidence = await chooseEvidence(fetched, saved, bucket, key);
+  const evidence = await chooseEvidence(asking, fetched, saved, bucket, key);
   if ('why' in evidence) return cannot(evidence);
 
   const { proof, source } = evidence;
