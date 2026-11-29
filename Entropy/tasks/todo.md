@@ -21668,18 +21668,31 @@ Node 24, nocash.org added; its one deployment is bitwilll/nocash's initial commi
 Owed by the owner: a key made and kept on a computer never online, its public half, then the two signatures of the first
 list; a server, if registration is to open.
 
-### M9 gate report (draft; docs/build-plan.md, the M9 row)
+### M9 gate report (docs/build-plan.md, the M9 row)
 | Gate item | State |
 | --- | --- |
 | A duplicated test seed is stopped by a loaded snapshot, the website and the offline checker, on every platform | MET with the test key. registry/drill/drill.mjs, 34 checks: the real server, signer and page, with keepcrypt-core's own session as the device. Each platform refuses the same seed from the same vectors: Pi simulator (gate.rs drill_12), Android (SnapshotDrillTest, API 34 and 36), iPhone (its snapshot and journey tests). Not shown: a phone or Pi loading a file this server exported; a real Pi |
 | Go-ahead codes and QRs reveal words only for clear seals | MET: the drill's clear seeds, another check's code and another seal's QR refused; registry/web's tests give a code and a QR for a verified no-match alone |
 | A collision report raises the count | MET: the drill, 1 to 2, and the owner's re-check from the next list shows 2 |
 | Schema and proxy config hold no IPs or codes | MET: server/tests/registry/schema.rs and deploy.rs; the drill reads every stored byte for the code, an address and an agent |
-CI at 949c826e (the code of 1ed43143 but the drill, its workflow step and docs): registry 46256505963, Entropy CI 46256505930, Android 46256505921 and Pi
-image 46256506022 green; iPhone 46256505909 and the final head's runs: to be filled in.
+CI at 2fb72f25: registry 46267868827, Entropy CI 46267868839, Android 46267868832, Pi image 46267868468 and iPhone 46267868813
+green. iPhone's journeys-4 on macOS 26 was cancelled at its 34 minutes on a slow runner (no test failed, 365 of 500 taps made);
+that one job was rerun and took 27 minutes. Merged on the owner's word, 2026-11-29: PR bitwilll/keepcrypt#14, 10c9b469.
+After it: Vercel built nocash/ from main and it is public at nocash-black.vercel.app (no data, "Cannot check"); nocash.org
+itself did not resolve (SERVFAIL) though Vercel lists it as verified.
 Not done, and not in the gate: no production key (none made offline yet), so a release build pins none and refuses every list
-and proof, and the site carries no list; the site is not published; registration is closed, and the log-tile export is
+and proof, and the site carries no list; registration is closed, and the log-tile export is
 owed when it opens. Spec against site: the host keeps request logs (the owner's choice, 2026-11-29).
+
+### curve25519-dalek 5.1.0 (2026-11-30)
+RUSTSEC-2026-0620, published after M9's CI, failed main's supply-chain jobs (run 46290718210): 5.0.0's AVX-512 backend can give a
+wrong result. Nothing here turns that backend on (no cfg, target feature or target-cpu in the builds). 5.1.0 is the fix, released
+2026-11-29, inside the 14-day cool-off; asked, the owner: "yes do it". Both lock files, both vet exemptions and a canary's text.
+- The whole diff 5.0.0 to 5.1.0 was read (both crates' SHA-256 are the lock files'): the fix (32p for 16p in negate_lazy), squaring
+  without pow2k(1), one macro for the NAF digits, and new functions nothing here calls (HalfWidthScalar,
+  vartime_triple_scalar_mul_basepoint, decompress_rfc8032, decompress_nist_full). build.rs unchanged, no new dependency but a
+  development one, no unsafe, file, network or environment use added. The new tables of 2^128 B were not recomputed.
+- [x] deny, audit and vet pass in both workspaces (local).
 
 ## M5b (part): Snake on both phones, and more Android screens
 
