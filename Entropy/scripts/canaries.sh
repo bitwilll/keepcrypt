@@ -1352,7 +1352,7 @@ else
     need "keepcrypt-core normal or build graph holds serde v1.0.229"
     need "getrandom dependents in Cargo.lock: keepcrypt-core, keepcrypt-ffi; needs keepcrypt-core only"
     need "ed25519-dalek v3.0.0 resolves with features [legacy_compatibility]; needs []"
-    need "curve25519-dalek v5.0.0 resolves with features [digest,legacy_compatibility]; needs [digest]"
+    need "curve25519-dalek v5.1.0 resolves with features [digest,legacy_compatibility]; needs [digest]"
     for t in aarch64-linux-android armv7-linux-androideabi x86_64-linux-android aarch64-apple-ios \
         aarch64-apple-ios-sim; do
         need "poly1305 v0.9.1 resolves with features [] in the device build for $t; needs zeroize"
