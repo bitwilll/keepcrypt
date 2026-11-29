@@ -22,9 +22,11 @@ All integers are big-endian. `T` is the 32-byte seal tag. A day is the UTC date 
   `{"code":"<26 Crockford characters, uppercase, no dashes>","day":<u32>,"nonce":"<16 lowercase hex>"}`. A code that is
   not exactly its canonical form is refused (400). Answer: `{"count":<u16>}`. The server computes T, forgets the code, and
   keeps T (32 bytes), the count and the first-seen day. The count stops at 65,535.
-- **Proof of work:** `SHA-256("KCE/v1/register-pow" || day || code's 26 ASCII bytes || nonce's 8 bytes)` has at least 17
+- **Proof of work:** `SHA-256("KCE/v1/register-pow" || day || code's 26 ASCII bytes || nonce's 8 bytes)` has at least 20
   leading zero bits; `day` is the server's today or yesterday (403 otherwise). A digest is accepted once: a repeat (a
-  network retry) answers the present count and adds nothing. Only its first 16 bytes are kept, for two days.
+  network retry) answers the present count and adds nothing. Only its first 16 bytes are kept, for two days. The page starts
+  its nonce from the clock's milliseconds times 2^22 and keeps it for a retry, so a second person registering the same
+  seal on the same day, the collision report that matters, has another digest and is counted.
 - **Rate:** one global cap on registrations a minute (429), never per address.
 - **Proof:** `GET /v1/proof/{5 lowercase hex}`: `application/octet-stream`: u32 length L, the L bytes of KCP1, then zeros to
   the fixed size F. F is one value for every bucket of a snapshot: the largest bucket's 4 + 771 + 18k rounded up to a

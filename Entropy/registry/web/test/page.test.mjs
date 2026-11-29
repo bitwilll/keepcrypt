@@ -8,7 +8,7 @@ import { answerCheck } from '../src/decide.ts';
 import { parseCheck, parseRegister } from '../src/fragment.ts';
 import { bucketAt } from '../src/merkle.ts';
 import { fetchProof, fetchSnapshot, postRegistration } from '../src/net.ts';
-import { checkPow, powHolds, searchPow } from '../src/pow.ts';
+import { checkPow, powHolds, searchPow, startNonce } from '../src/pow.ts';
 import { buildKcp1, kcp1OfRecord, MAX_RECORD_BYTES, verifyProof } from '../src/proof.ts';
 import { savedHeader, savedProof, SNAPSHOT_CACHE, updateSaved } from '../src/saved.ts';
 import { verifySnapshot } from '../src/snapshot.ts';
@@ -329,22 +329,27 @@ test('a registration’s answer is read strictly', async () => {
 });
 
 test('the proof of work', async (t) => {
-  assert.equal(powHolds(hex(`00007fff${'ff'.repeat(28)}`)), true);
-  assert.equal(powHolds(hex(`00008000${'00'.repeat(28)}`)), false);
+  assert.equal(powHolds(hex(`00000fff${'ff'.repeat(28)}`)), true);
+  assert.equal(powHolds(hex(`00001000${'00'.repeat(28)}`)), false);
   const started = performance.now();
-  const nonce = await searchPow(20261129, CODE, () => {});
+  const nonce = await searchPow(20261129, CODE, 0n, () => {});
   t.diagnostic(`${Number.parseInt(nonce, 16) + 1} tries: ${Math.round(performance.now() - started)} ms`);
-  assert.equal(await searchPow(20261129, CODE, () => {}), nonce);
+  assert.equal(await searchPow(20261129, CODE, 0n, () => {}), nonce);
   // The same digest, by node:crypto over the bytes registry/README.md names.
   const day = Buffer.alloc(4);
   day.writeUInt32BE(20261129);
   const digestOf = (n) =>
     createHash('sha256').update('KCE/v1/register-pow').update(day).update(CODE).update(Buffer.from(n, 'hex')).digest();
-  assert.equal(digestOf(nonce).readUInt32BE(0) >>> 15, 0);
+  assert.equal(digestOf(nonce).readUInt32BE(0) >>> 12, 0);
   for (let n = 0; n < Number.parseInt(nonce, 16); n += 97) {
-    assert.notEqual(digestOf(n.toString(16).padStart(16, '0')).readUInt32BE(0) >>> 15, 0);
+    assert.notEqual(digestOf(n.toString(16).padStart(16, '0')).readUInt32BE(0) >>> 12, 0);
   }
   assert.equal(await checkPow(20261129, CODE, nonce), true);
+  // Two people who register one seal on one day start apart, so they send two digests, not one retry.
+  assert.equal(startNonce(1795945536758), 1795945536758n << 22n);
+  const other = await searchPow(20261129, CODE, startNonce(1795945536758), () => {});
+  assert.equal(await checkPow(20261129, CODE, other), true);
+  assert.notEqual(other, nonce);
   assert.equal(await checkPow(20261130, CODE, nonce), false);
   assert.equal(await checkPow(20261129, CODE, nonce.toUpperCase().padStart(17, '0')), false);
 });

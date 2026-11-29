@@ -8,7 +8,7 @@ const reply = (message: WorkerReply): void => postMessage(message);
 async function serve(request: WorkerRequest): Promise<void> {
   try {
     if (request.type === 'pow') {
-      const nonce = await searchPow(request.day, request.code, (tries) => reply({ type: 'tries', tries }));
+      const nonce = await searchPow(request.day, request.code, request.start, (tries) => reply({ type: 'tries', tries }));
       reply({ type: 'nonce', nonce });
     } else {
       reply({ type: 'roots', roots: await chunkRoots(request.body, request.from, request.to) });

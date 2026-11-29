@@ -7,7 +7,7 @@ import { CHUNKS, CHUNK_BITS, ENTRY_BYTES, firstEntryFrom } from './merkle.ts';
 import type { ChunkRooter } from './snapshot.ts';
 
 export type WorkerRequest =
-  | { readonly type: 'pow'; readonly day: number; readonly code: string }
+  | { readonly type: 'pow'; readonly day: number; readonly code: string; readonly start: bigint }
   | { readonly type: 'roots'; readonly body: Uint8Array; readonly from: number; readonly to: number };
 export type WorkerReply =
   | { readonly type: 'tries'; readonly tries: number }
@@ -55,10 +55,11 @@ export async function powInWorker(
   script: WorkerScript,
   day: number,
   code: string,
+  start: bigint,
   tell: (tries: number) => void,
 ): Promise<string> {
   await checkScript(script);
-  const reply = await run(script, { type: 'pow', day, code }, tell);
+  const reply = await run(script, { type: 'pow', day, code, start }, tell);
   if (reply.type !== 'nonce' || !(await checkPow(day, code, reply.nonce))) throw new Error('proof of work');
   return reply.nonce;
 }

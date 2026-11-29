@@ -8,6 +8,7 @@ import { savedHeader, savedProof, updateSaved } from './saved.ts';
 import { sealId, tagOfCode } from './seal.ts';
 import { button, el, goAhead, sealCard, show, showSaid } from './view.ts';
 import { sayAnswer, sayRegistered, sayUpdate } from './words.ts';
+import { startNonce } from './pow.ts';
 import { powInWorker, rooterOver } from './workers.ts';
 
 const script = { url: CONFIG.workerUrl, integrity: CONFIG.workerIntegrity };
@@ -61,7 +62,7 @@ async function registerPage(code: string): Promise<void> {
       if (proof === null) {
         status.textContent = 'Working for the registry… this takes a few seconds.';
         const day = dateToNumber(today());
-        const nonce = await powInWorker(script, day, code, (tries) => {
+        const nonce = await powInWorker(script, day, code, startNonce(Date.now()), (tries) => {
           if (mine === turn) status.textContent = `Working for the registry… ${tries.toLocaleString('en-US')} tries.`;
         });
         proof = { day, nonce };

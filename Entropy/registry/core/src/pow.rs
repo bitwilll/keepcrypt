@@ -1,5 +1,5 @@
 //! A registration's proof of work (registry/README.md): SHA-256("KCE/v1/register-pow" || day as 4
-//! bytes || the code's 26 characters || the 8-byte nonce) has at least 17 leading zero bits. Its
+//! bytes || the code's 26 characters || the 8-byte nonce) has at least 20 leading zero bits. Its
 //! first 16 bytes are the replay record.
 
 use sha2::{Digest, Sha256};
@@ -8,7 +8,7 @@ use crate::{Day, Hash, SealCode};
 
 const DOMAIN: &[u8] = b"KCE/v1/register-pow";
 /// Leading zero bits required.
-pub const ZERO_BITS: u32 = 17;
+pub const ZERO_BITS: u32 = 20;
 
 /// The replay record of a sufficient proof of work, or None.
 pub fn check(day: Day, code: &SealCode, nonce: [u8; 8]) -> Option<[u8; 16]> {
@@ -35,11 +35,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_boundary_is_17_bits() {
+    fn the_boundary_is_20_bits() {
         let mut d = [0xffu8; 32];
         for (first, ok) in [
-            ([0x00, 0x00, 0x7f, 0xff], true),
-            ([0x00, 0x00, 0x80, 0x00], false),
+            ([0x00, 0x00, 0x0f, 0xff], true),
+            ([0x00, 0x00, 0x10, 0x00], false),
             ([0x00, 0x00, 0x00, 0x00], true),
             ([0x00, 0x01, 0x00, 0x00], false),
         ] {
