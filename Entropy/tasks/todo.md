@@ -21665,6 +21665,21 @@ Node 24, nocash.org added; its one deployment is bitwilll/nocash's initial commi
 Owed by the owner: the two signatures of the first list; a server, if registration is to open. Until
 the key, release builds pin no key and fail closed.
 
+## M5b (part): Snake on both phones, and more Android screens
+
+The owner (2026-11-29): the apps lack Snake (Q61's M5b, never started, and left out of my list of what remained), the gyro
+and the microphone ("same for iphone app"); test phone: Galaxy S25 Ultra, "lattest version" (exact version asked for);
+"make it compatible wiht othe randroid adn screens too". Branch m5b-games. Motion runs by itself on Device entropy;
+the microphone and camera are M8's, newer than the owner's APK.
+- [ ] S1 Snake on Android and iPhone, op GAME_RANDOM, the gate's rules for it.
+- [ ] S2 Android screens: every screen checked at a small phone, the S25 Ultra's size, a tall narrow phone, a foldable open and
+      closed, a tablet upright and on its side, each at font scale 1 and 2: no control off the screen or overlapped, the
+      bottom actions reachable, words whole. Fix what fails. On Android 16 and later a large screen ignores the portrait
+      lock (targetSdk 37), so the tablet on its side is a real case.
+- The oldest Android stays 14 (minSdk 34, the owner's Q84): below it the words cannot be marked data-sensitive, so any
+  app with accessibility access could read them. Going lower is the owner's decision.
+Not in this part: Tetris (phones and Pi), "Verify another device's ceremony".
+
 ## Review
 _Added after completion, with pasted proof for every ticked item._
 
