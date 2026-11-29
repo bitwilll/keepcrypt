@@ -1,7 +1,7 @@
 //! Every path the firmware opens or mounts (CLAUDE.md rule 8; docs/pi-firmware.md "Process rules";
 //! tasks/todo.md, M4 groups 10 and 11), as constants: the one place in pi/app where a path
 //! literal lives, so the grep gate can hold the firmware to pi-firmware.md's list. rppal builds its
-//! own `/dev/spidev*`, `/dev/gpio*` and `/proc` paths, which that list also names.
+//! own `/dev/spidev*`, `/dev/gpio*`, `/dev/i2c-1` and `/proc` paths, which that list also names.
 
 /// The hardware random number generator, read raw for core's health tests (`hal::HwRng`).
 pub const HWRNG: &str = "/dev/hwrng";

@@ -121,7 +121,7 @@ Choose one:
 - **Verify another device's ceremony**: phones only; see section 7.
 - **About**.
 
-**On the Pi:** Home has no **Verify another device's ceremony**. About also shows the hash prefix.
+**On the Pi:** Home has no **Verify another device's ceremony**. About also shows the hash prefix, and Home adds **Settings**, whose motion sensor and microphone switches are off at every power-on. Leave them off unless you built those parts in: a sensor that is on but missing stops the device.
 
 ### How many words?
 
@@ -130,6 +130,8 @@ Choose **12 words** (the default; it fills one KeepCrypt Hinge or Screw) or **24
 ### Device entropy
 
 The device gathers its own randomness. Touch timing and motion sensors are mixed in as extras that count for nothing. You may play Snake or Tetris while you wait. The games never touch your seed's randomness.
+
+**On phones:** two switches, **Camera** and **Microphone**, are off unless you turn them on. Each asks for the phone's permission the first time. Cover the camera lens before you turn the camera on. A few frames, or two seconds of sound, are mixed in as extras that count for nothing; nothing is recorded, saved or shown. If you refuse, or the phone has none, the ceremony goes on without it. Your seed does not need either of them.
 
 **On the Pi:** a progress bar fills as the hardware generator's bytes pass their health tests. **Play while you wait** opens Snake.
 

@@ -37,8 +37,8 @@ import com.keepcrypt.entropy.ffi.Mode
  * activity's, so the instrumentation can read it); the cover and the warning lie over the screen and take the tap that removes them,
  * so it reaches nothing under them, and while either is up the screen under it is out of the accessibility tree (Q80 (a)).
  * airplaneSettings is Go offline's button, scanner the scan screen's go-ahead QR scanner and documents
- * the backup's, Check a backup's and Load registry snapshot's document pickers (the platform's seams,
- * which the save screen's Save and Home's Check a backup and Load registry snapshot hand to the model); onShown reports each screen once it is composed
+ * the backup's, Check a backup's and Load registry snapshot's document pickers and extras Device entropy's two permission prompts (the platform's seams,
+ * which the save screen's Save, Home's Check a backup and Load registry snapshot and the two switches hand to the model); onShown reports each screen once it is composed
  * (the capture harness's drawn-screen proof); onClose is the stop screen's "Close app", which ends the
  * process (the platform's). The system Back is the platform's too, and goes to the model's back. The
  * screen's column carries its pane title (paneTitleOf), and each overlay its own, so TalkBack says which
@@ -51,6 +51,7 @@ fun Screens(
     airplaneSettings: AirplaneSettings,
     scanner: QrScanner,
     documents: DocumentPickers,
+    extras: ExtraPermissions,
     onClose: () -> Unit,
     onShown: (Screen) -> Unit,
     guard: PressGuard,
@@ -111,7 +112,12 @@ fun Screens(
                     onAbout = model::about,
                 )
                 Screen.Length -> Length(registry, onWords = model::chooseLength)
-                Screen.DeviceEntropy -> DeviceEntropy(registry, onContinue = model::deviceEntropyDone)
+                Screen.DeviceEntropy -> DeviceEntropy(
+                    state,
+                    registry,
+                    onSwitch = { kind -> model.switchExtra(kind, extras) },
+                    onContinue = model::deviceEntropyDone,
+                )
                 Screen.Commitment -> Commitment(state, registry, onContinue = model::commitmentDone)
                 Screen.Dice -> Dice(
                     state,

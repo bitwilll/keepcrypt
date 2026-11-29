@@ -10,7 +10,8 @@
   "CFBundleVersion": "1",
   "LSRequiresIPhoneOS": true,
   "MinimumOSVersion": "17.0",
-  "NSCameraUsageDescription": "The camera reads the go-ahead QR code from the second device. It is asked for only when you scan one.",
+  "NSCameraUsageDescription": "The camera reads the go-ahead QR code from the second device, and adds extra randomness if you switch that on. It is asked for only when you scan or switch it on.",
+  "NSMicrophoneUsageDescription": "The microphone adds extra randomness if you switch that on. It is asked for only then, and no sound is recorded or kept.",
   "UIApplicationSceneManifest": {
     "UIApplicationSupportsMultipleScenes": false
   },

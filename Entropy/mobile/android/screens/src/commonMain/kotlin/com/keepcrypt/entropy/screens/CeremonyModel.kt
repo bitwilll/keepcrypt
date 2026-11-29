@@ -186,11 +186,20 @@ data class UiState(
     val loaded: RegistryHeader? = null,
     /** Core refused the snapshot picked (no registry key in this build, or a file that does not verify): the result says so. */
     val snapshotRefusal: Refusal? = null,
+    /** Where Device entropy's two switched extras stand: Off on every screen entered (docs/mobile-apps.md, "The camera and microphone extras"). */
+    val phoneCamera: ExtraState = ExtraState.Off,
+    val phoneMicrophone: ExtraState = ExtraState.Off,
     /** Why the slot halted (a fixed code, the first halt's), on the stop screen alone, which names it in fixed text. */
     val halt: HaltReason? = null,
 ) {
     /** Offline (Q57): airplane mode on and Wi-Fi off. */
     val offline: Boolean get() = airplaneMode && wifiOff
+
+    /** Where kind's switch stands. */
+    fun extra(kind: PhoneExtra): ExtraState = when (kind) {
+        PhoneExtra.PhoneCamera -> phoneCamera
+        PhoneExtra.PhoneMicrophone -> phoneMicrophone
+    }
 }
 
 /**
@@ -198,7 +207,7 @@ data class UiState(
  * platform free; docs/mobile-apps.md, "Session lifetime", "When something fails (Android)" and
  * "Screens and user flow"). The platform makes it once, with its seams (lead decision M5-20): the main
  * thread's scope, the worker for long calls (Dispatchers.Default on the phone), the monotonic clock,
- * the UTC date, the offline monitor, the motion source and the build's testRegistry flag; on Android
+ * the UTC date, the offline monitor, the motion source, the two switched extras' sources and the build's testRegistry flag; on Android
  * :app's CeremonyHolder holds it and calls wipeAll at its end. Every method runs on the main thread.
  *
  * - Every core call goes through call, the app's only catch of KcHalt: a halt ends on the stop screen,
@@ -222,7 +231,11 @@ data class UiState(
  *   runs the start-up self-test (core's known-answer tests, a long call behind its own screen; any
  *   reply but Done halts), then Go offline (its Start only offline), Home, Length, and the ceremony,
  *   which needs airplane mode on and Wi-Fi off on every screen from Home on (Q57): Device entropy and
- *   Commitment in Mixed mode only, then Dice. A discard that hits the self-test returns to First
+ *   Commitment in Mixed mode only, then Dice. Device entropy offers the camera and microphone extras
+ *   (M8 Stage E1; docs/mobile-apps.md, "The camera and microphone extras"), off on every entry: each
+ *   runs from its switching on (switchExtra, the phone's prompt first when it has not allowed it) until
+ *   its bound, its switching off, Continue, the screen's or the app's leaving or wipeAll, and one that
+ *   fails while it runs halts the session. A discard that hits the self-test returns to First
  *   launch, whose Continue runs it again; once it has passed, a discard's start screen is Home while
  *   the phone is still offline (a leave, a timer's wipe, 60 s away; Q81, PF:127's "returns Home") and
  *   Go offline when it went online, each saying why.
@@ -314,6 +327,8 @@ class CeremonyModel(
     private val date: UtcDate,
     private val offlineMonitor: OfflineMonitor,
     private val motion: MotionSource,
+    private val phoneCamera: ExtraSource,
+    private val phoneMicrophone: ExtraSource,
     val testRegistry: Boolean,
 ) {
     private val timers = Timers(clock)
@@ -429,6 +444,17 @@ class CeremonyModel(
             mutableHeld.value = holds()
         }
 
+    /**
+     * One switching on of an extra, from its source's start to its stop: what the source reports belongs
+     * to its run alone, so a sample or an end that comes after the run is dropped. taken counts its samples.
+     */
+    private class ExtraRun {
+        var taken = 0
+    }
+
+    /** The run of each extra whose source runs (switchExtra). */
+    private val extraRuns = HashMap<PhoneExtra, ExtraRun>()
+
     /** The long call running, if any. */
     private var running: Pending? = null
 
@@ -489,9 +515,10 @@ class CeremonyModel(
      * The app's activity stopped, not for a configuration change (SecureActivity's report), and not for
      * a picker the app opened (the picker rule). During a long call and on a Protected screen the
      * session is discarded at once; on a Public screen the privacy cover goes up and the background time
-     * starts.
+     * starts. A switched extra stops whatever else the stop is, and its switch shows off.
      */
     fun appLeft() {
+        stopExtras()
         if (stopped() || !foreground) return
         if (!timers.left()) return
         foreground = false
@@ -537,10 +564,13 @@ class CeremonyModel(
 
     /**
      * The app's activity resumed (SecureActivity's report): the picker rule's exemption ends, so a
-     * pickerOpened that no stop followed never makes a later leaving look like a picker.
+     * pickerOpened that no stop followed never makes a later leaving look like a picker. So is an extra's
+     * prompt over, whose answer comes before the resume: one with no answer (lost to a recreation) leaves
+     * its switch off.
      */
     fun appResumed() {
         pickerUp = false
+        dropAsking()
         timers.resumed()
     }
 
@@ -718,11 +748,13 @@ class CeremonyModel(
     }
 
     /**
-     * Device entropy's Continue: the commitment, which reads the phone's random source and fixes D
-     * (no extra reaches the pool after it), then Commitment with C.
+     * Device entropy's Continue: a switched extra stops, then the commitment, which reads the phone's
+     * random source and fixes D (no extra reaches the pool after it), then Commitment with C.
      */
     fun deviceEntropyDone() {
-        if (!pressOn(Screen.DeviceEntropy) || !short { Core.commit() }) return
+        if (!pressOn(Screen.DeviceEntropy)) return
+        stopExtras()
+        if (!short { Core.commit() }) return
         val reply = done { Core.commitment() } ?: return
         val commitment = reply.value
         if (commitment == null) {
@@ -730,6 +762,40 @@ class CeremonyModel(
             return
         }
         show(Screen.Commitment, commitment = hexGroups(commitment))
+    }
+
+    /**
+     * Device entropy's switch of kind, pressed. On: its source stops, and what it took so far stays mixed
+     * in. Mixed in: nothing (its switch is disabled). Off: its source starts if the phone allows it
+     * already; else the phone's own prompt comes first (permissions, whose answer is extraAnswered's), and
+     * the switch stays off until it is answered (one prompt at a time). A phone with no camera or
+     * microphone is the source's to say (extraEnded).
+     */
+    fun switchExtra(kind: PhoneExtra, permissions: ExtraPermissions) {
+        if (!pressOn(Screen.DeviceEntropy)) return
+        when (mutable.value.extra(kind)) {
+            ExtraState.On -> stopExtra(kind, ExtraState.Off)
+            ExtraState.Mixed, ExtraState.Asking -> {}
+            ExtraState.Off, ExtraState.Refused, ExtraState.Missing -> {
+                if (PhoneExtra.entries.any { mutable.value.extra(it) == ExtraState.Asking }) return
+                if (extraSource(kind).allowed()) {
+                    startExtra(kind)
+                } else {
+                    showExtra(kind, ExtraState.Asking)
+                    permissions.ask(kind)
+                }
+            }
+        }
+    }
+
+    /**
+     * The prompt's answer for kind (the platform's, on the main thread): allowed, its source starts;
+     * refused, or refused for good, the switch stays off and says so, and the ceremony goes on. An answer
+     * nobody waits for any more (the screen or the app was left) goes nowhere.
+     */
+    fun extraAnswered(kind: PhoneExtra, granted: Boolean) {
+        if (!collecting() || mutable.value.extra(kind) != ExtraState.Asking) return
+        if (granted) startExtra(kind) else showExtra(kind, ExtraState.Refused)
     }
 
     /** Commitment's Continue: the dice. */
@@ -1483,7 +1549,7 @@ class CeremonyModel(
      * kept Wiped and a loaded snapshot too, a long call running drops its result, the pads' entries, the
      * QR codes, word pages, verdicts, passphrase page, confirm choices, watch-only export and D on show,
      * the backup's file, Check a backup's file, entries and opened backup and Load registry snapshot's
-     * file are wiped, and the motion source and the offline monitor stop. A halted slot holds nothing
+     * file are wiped, and the motion source, the switched extras and the offline monitor stop. A halted slot holds nothing
      * already.
      */
     fun wipeAll() {
@@ -1513,6 +1579,7 @@ class CeremonyModel(
         dropEntries()
         dropChecked()
         motion.stop()
+        stopExtras()
         offlineMonitor.stop()
     }
 
@@ -2008,8 +2075,8 @@ class CeremonyModel(
     }
 
     /**
-     * The next state, and what a screen holds while it shows: the motion source runs only on Device
-     * entropy; the dice pad's pick is wiped when the dice screen leaves, the typed go-ahead code when
+     * The next state, and what a screen holds while it shows: the motion source and the switched extras
+     * run only on Device entropy; the dice pad's pick is wiped when the dice screen leaves, the typed go-ahead code when
      * the code entry does, the read-back's letters when its entry does, and the backup's letters when
      * its confirm or Check a backup's entry does, and the BIP39 passphrase when its entry does; a QR code,
      * word page, read-back verdicts, passphrase page, confirm choices, watch-only export or D the state
@@ -2046,7 +2113,10 @@ class CeremonyModel(
         }
         if (!isWorking(next.screen)) dropSnapshotFile()
         if (next.screen == before) return
-        if (before == Screen.DeviceEntropy) motion.stop()
+        if (before == Screen.DeviceEntropy) {
+            motion.stop()
+            stopExtras()
+        }
         if (before == Screen.Dice) dicePick.wipe()
         if (before == Screen.CodeEntry) goAheadCode.wipe()
         if (before == Screen.ReadbackEntry) readbackLetters.wipe()
@@ -2157,6 +2227,79 @@ class CeremonyModel(
     /** A motion sample from the motion source: into the pool while collecting; zeroed either way. */
     private fun motionSample(sample: ByteArray) {
         if (collecting()) extra(Extra.Motion, sample) else sample.fill(0)
+    }
+
+    private fun extraSource(kind: PhoneExtra): ExtraSource = when (kind) {
+        PhoneExtra.PhoneCamera -> phoneCamera
+        PhoneExtra.PhoneMicrophone -> phoneMicrophone
+    }
+
+    /** kind's switch shows to. */
+    private fun showExtra(kind: PhoneExtra, to: ExtraState) {
+        mutable.value = when (kind) {
+            PhoneExtra.PhoneCamera -> mutable.value.copy(phoneCamera = to)
+            PhoneExtra.PhoneMicrophone -> mutable.value.copy(phoneMicrophone = to)
+        }
+    }
+
+    /** kind's source starts, in a run of its own. */
+    private fun startExtra(kind: PhoneExtra) {
+        val run = ExtraRun()
+        extraRuns[kind] = run
+        showExtra(kind, ExtraState.On)
+        extraSource(kind).start({ sample -> extraSample(kind, run, sample) }, { why -> extraEnded(kind, run, why) })
+    }
+
+    /** kind's run is over and its source stops; its switch shows to. */
+    private fun stopExtra(kind: PhoneExtra, to: ExtraState) {
+        extraRuns.remove(kind)
+        extraSource(kind).stop()
+        showExtra(kind, to)
+    }
+
+    /** Every switched extra running stops, its switch off, and no prompt's answer is waited for. */
+    private fun stopExtras() {
+        for (kind in PhoneExtra.entries) if (extraRuns.containsKey(kind)) stopExtra(kind, ExtraState.Off)
+        dropAsking()
+    }
+
+    /** No prompt's answer is waited for: the switch it was for shows off. */
+    private fun dropAsking() {
+        for (kind in PhoneExtra.entries) if (mutable.value.extra(kind) == ExtraState.Asking) showExtra(kind, ExtraState.Off)
+    }
+
+    /**
+     * A sample of run's: into the pool, then zeroed, and at the bound the source stops and the switch says
+     * it is mixed in. After the run the sample is only zeroed. A sample of no size kind takes (an empty
+     * buffer, a short read) is a source that failed: it is zeroed and the session halts.
+     */
+    private fun extraSample(kind: PhoneExtra, run: ExtraRun, sample: ByteArray) {
+        if (extraRuns[kind] !== run || !collecting()) {
+            sample.fill(0)
+            return
+        }
+        if (sample.size !in kind.bytes) {
+            sample.fill(0)
+            halt()
+            return
+        }
+        run.taken += 1
+        extra(kind.source, sample)
+        if (extraRuns[kind] === run && run.taken == kind.bound) stopExtra(kind, ExtraState.Mixed)
+    }
+
+    /**
+     * run's source ended by itself. Before its first sample, with its permission gone or none the phone
+     * can use, nothing ran: the switch says so, off. Anything else is a source that was started and
+     * failed, and halts the session: no retry, nothing in its place. After the run, nothing.
+     */
+    private fun extraEnded(kind: PhoneExtra, run: ExtraRun, why: ExtraStop) {
+        if (extraRuns[kind] !== run) return
+        when {
+            why == ExtraStop.Refused && run.taken == 0 -> stopExtra(kind, ExtraState.Refused)
+            why == ExtraStop.Missing && run.taken == 0 -> stopExtra(kind, ExtraState.Missing)
+            else -> halt()
+        }
     }
 
     /** An uncredited extra into the pool; its bytes are zeroed once core has them (rule 5), and never logged. */

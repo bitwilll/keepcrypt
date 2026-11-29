@@ -200,3 +200,33 @@ scripts that read the changed one (grep for its name and its markers) and run th
 - **Rule:** in a script that starts a long-lived background process, wait for or kill a helper by its pid, never
   bare `wait`. A local proof prints a line per step, and I read its output when the expected time has passed
   instead of waiting on the end marker alone.
+
+## 2026-11-29: a diagnostic of mine that could not tell the two cases it was written to tell
+
+- **Mistake:** M7-18's check for a Quick Settings page turn, and the "late or never" diagnostic added to it, compared
+  every label SystemUI showed, the clock's among them. Run 46192943736 said "its labels changed within 10 s more" as the
+  clock went from 10:18 to 10:19, which shows neither a late page turn nor a lost swipe, and cost a whole Android run.
+- **Root cause:** the signal was a whole screen's text, not the thing being asked about, and the failure printed only
+  the state before.
+- **Rule:** a wait or a diagnostic compares the one element it is about, leaves out everything that changes on its own
+  (clock, battery, counters), and prints both sides of the comparison.
+
+## 2026-11-29: two gestures compared that differed in two ways
+
+- **Mistake:** looking for a swipe that survives a busy emulator, I compared a 300 ms swipe with a stepped drag that was
+  also longer (516 px against the test's 459), credited the stepping, and put stepped events over the short distance
+  into the test: 0 of 3.
+- **Root cause:** the trial did not use the test's own coordinates, so the variable that mattered (the distance, against
+  the pager's six-tenths line) changed without my noticing.
+- **Rule:** a trial that stands in for a test uses that test's own numbers and changes one thing at a time; the fix is then
+  proved in the test itself, under the load that broke it, before it is pushed.
+
+## 2026-11-29: CI's lint failed on a script that reads the one I changed
+
+- **Mistake:** I changed scripts/banned-api-check.sh (a new catch rule) and ran its own selftests, not
+  scripts/banned-api-faults.sh, which traces it and wants a fixture for every caller of a helper; CI's lint failed and
+  skipped fmt and clippy behind it.
+- **Root cause:** the push checks list had never held banned-api-faults.sh, and I used that list instead of asking which
+  scripts read the changed file.
+- **Rule:** the push checks hold every script CI's lint and gates jobs run; a new CI script step is added to them in the
+  same change.

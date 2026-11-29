@@ -1,7 +1,7 @@
 // Test support for the CeremonyModel's tests (tasks/todo.md, M6 item D2), ported from :screens'
 // TestSupport.kt: the model runs on the test's own thread, its worker holds each long call until the
-// test runs it (so the test can act while "Working..." shows), and the clock, the offline check and the
-// motion source are fakes the test moves; the UTC date is vectors/kcr.json's. The tests reach the
+// test runs it (so the test can act while "Working..." shows), and the clock, the offline check, the motion
+// source and the camera and microphone extras are fakes the test moves; the UTC date is vectors/kcr.json's. The tests reach the
 // process's one slot through Core itself, as the JVM tests do through Core.kt.
 //
 // One difference from the JVM: Gradle runs each Kotlin test class in a JVM of its own, so a class may
@@ -137,6 +137,42 @@ final class FakeMotion: MotionSource {
     }
 }
 
+/// A camera or a microphone the test drives (M8 E1): it counts its starts, each of which asks for its
+/// permission, and its stops, and keeps its last receiver, for a report that comes late.
+final class FakeExtra: ExtraSource {
+    private(set) var starts = 0
+    private var report: ((ExtraReading) -> Void)?
+    private var last: ((ExtraReading) -> Void)?
+
+    /// The last start's receiver, for a test that keeps it past the next start.
+    var receiver: ((ExtraReading) -> Void)? { last }
+
+    var running: Bool { report != nil }
+
+    func start(_ report: @escaping (ExtraReading) -> Void) {
+        starts += 1
+        self.report = report
+        last = report
+    }
+
+    func stop() {
+        report = nil
+    }
+
+    /// A report from the source, if the model is listening; false when it is not.
+    @discardableResult
+    func give(_ reading: ExtraReading) -> Bool {
+        guard let report else { return false }
+        report(reading)
+        return true
+    }
+
+    /// A report that was on its way when the model stopped the source.
+    func late(_ reading: ExtraReading) {
+        last?(reading)
+    }
+}
+
 /// A model over fakes, and the fakes (Android's Rig).
 final class Rig {
     let clock = FakeClock()
@@ -144,6 +180,8 @@ final class Rig {
     let worker = HeldWorker()
     let offline = FakeOffline()
     let motion = FakeMotion()
+    let camera = FakeExtra()
+    let microphone = FakeExtra()
     let model: CeremonyModel
 
     init(core: CeremonyCore = Core.shared) {
@@ -152,7 +190,9 @@ final class Rig {
         #else
         let registry = false
         #endif
-        model = CeremonyModel(core: core, worker: worker, clock: clock, date: date, motion: motion, testRegistry: registry)
+        model = CeremonyModel(
+            core: core, worker: worker, clock: clock, date: date, motion: motion, camera: camera, microphone: microphone,
+            testRegistry: registry)
         offline.model = model
     }
 

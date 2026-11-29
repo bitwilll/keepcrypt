@@ -31,6 +31,12 @@ class KitTest {
     }
 
     @Test
+    fun aSwitchSaysItsLabelAndState() {
+        assertEquals("Use the camera: off", switchText("Use the camera", on = false))
+        assertEquals("Use the camera: on", switchText("Use the camera", on = true))
+    }
+
+    @Test
     fun theMoreBelowLineIsFixedText() {
         assertEquals("More below", MORE_BELOW)
         assertEquals("more_below", MORE_BELOW_TAG)

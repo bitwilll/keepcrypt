@@ -1,5 +1,6 @@
 package com.keepcrypt.entropy
 
+import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -33,14 +34,15 @@ import java.util.regex.Pattern
  * only says so). The callback fires only for a MediaProjection (adb's screenrecord never fires it), so the test
  * starts SystemUI's own screen recorder, a MediaProjection of the whole screen, from its Quick Settings tile: no
  * recorder of our own, so no service or notification in any APK (rule 9's gate). The tile is found by paging
- * Quick Settings with the shell's input swipe (tapTile says why).
+ * Quick Settings with the shell's motion events (tapTile says why).
  * The recording starts before the app does, since leaving the app on a Protected screen discards the session and
  * Quick Settings may count as leaving. The app's words page, past the privacy gate, must then show the redacted
  * placeholder (REDACTED_LINE) and the model must hold the recording. Once the recording is stopped from its tile the
  * model must drop it and the placeholder go; Quick Settings over the app may stop the activity, so the page is
  * either back with the session kept or the session discarded at once (Home, notice Left; kc37 at API 37 does this).
  * Setup to the words goes through the model's entry points (an edge test, as AwayTest's). Only screen ids
- * and states are printed. The recording is stopped in a finally.
+ * and states are printed. The recording is stopped however the test ends; a failure to stop it after another failure
+ * is added to that one, never put in its place (run 46192943736 and the next two showed only the second).
  */
 @RunWith(AndroidJUnit4::class)
 class RecordingTest {
@@ -89,9 +91,15 @@ class RecordingTest {
                 )
                 finish(activity)
             }
-        } finally {
-            stopRecorder()
+        } catch (first: Throwable) {
+            try {
+                stopRecorder()
+            } catch (later: Throwable) {
+                first.addSuppressed(later)
+            }
+            throw first
         }
+        stopRecorder()
     }
 
     /**
@@ -134,56 +142,59 @@ class RecordingTest {
 
     /**
      * Quick Settings opened in full and the screen-record tile pressed, found by its label or description on the
-     * first page or, turning the tile pager a page at a time, on up to PAGES more. Run 45030614916 and kc36 locally
+     * first page or, turning the tile pager a page at a time, on the pages after. Run 45030614916 and kc36 locally
      * (the API 36 image's SystemUI): writing sysui_qs_tiles does nothing there (SystemUI writes its own list back at
-     * once), and UI Automator's swipe never turned the pager, where the shell's input swipe across the same pager
-     * does (on kc37 too); a first expand may also open only the shade's top tiles, with no pager. So the full panel
-     * is awaited (expanded again if it is not there), the swipe made inside the pager's own bounds, and each page
-     * turn checked by the pager's labels, which must change.
+     * once; cmd statusbar set-tiles does nothing either), and UI Automator's swipe never turned the pager, where the
+     * shell's input across the same pager does (on kc37 too); a first expand may also open only the shade's top tiles, with no pager. So the full panel
+     * is awaited (expanded again if it is not there) and the page dragged inside the pager's own bounds.
+     * A drag released at rest turns the page only past six tenths of it, and a faster one by its speed. The shell's
+     * 300 ms swipe over 14 twentieths of the pager (459 px of the screen's 720, less the touch slop) was right at that
+     * line: idle, its speed turned the page; on a busy device the speed was lost and the page went back (runs
+     * 46202392637 and 46208288839, CI's emulator drawing in software while it records; kc36 with 16 busy loops, 5 of 14
+     * turned; screenshots taken during it show the page dragged, then back). So the drag is slow, held a second before
+     * its release and 18 twentieths long. It is made up to DRAGS times, until the tile is there: the tile is the
+     * check, and no tile at the end fails.
      */
     private fun tapTile() {
         expandedSettings()
-        for (page in 0..PAGES) {
+        for (drags in 0..DRAGS) {
             val tile = device.wait(Until.findObject(By.desc(TILE)), 3_000) ?: device.findObject(By.text(TILE))
             if (tile != null) {
                 tile.click()
+                probe("recorder: its tile pressed after " + drags + " drags")
                 return
             }
-            val pager = device.findObjects(By.pkg(SYSTEMUI).scrollable(true)).map { it.visibleBounds }
-                .minByOrNull { it.width() * it.height() }
-                ?: throw AssertionError("Quick Settings has no scrollable tile pager; SystemUI shows: " + systemUiLabels())
-            val before = systemUiLabels()
-            shellText(
-                "input swipe " + (pager.left + pager.width() * 17 / 20) + " " + pager.centerY() + " " +
-                    (pager.left + pager.width() * 3 / 20) + " " + pager.centerY() + " 300",
-            )
-            var after = before
-            val deadline = SystemClock.uptimeMillis() + 3_000
-            while (after == before && SystemClock.uptimeMillis() < deadline) {
+            if (drags == DRAGS) break
+            val pager = pager()
+            val before = systemUiLabels(pager)
+            drag(pager)
+            val deadline = SystemClock.uptimeMillis() + 5_000
+            while (systemUiLabels(pager) == before && SystemClock.uptimeMillis() < deadline) {
                 SystemClock.sleep(250)
                 device.waitForIdle()
-                after = systemUiLabels()
             }
-            if (after == before) {
-                // M7-18: runs 46067531702 and 46088135689 (API 36) failed here and kc36 never has (11 runs, 5 on
-                // one core). Before failing, the labels are read for 10 s more and the windows on screen named,
-                // so the next one says whether the page turned late (a slow hierarchy) or never (a lost swipe).
-                val late = SystemClock.uptimeMillis() + 10_000
-                while (after == before && SystemClock.uptimeMillis() < late) {
-                    SystemClock.sleep(500)
-                    after = systemUiLabels()
-                }
-                throw AssertionError(
-                    "a swipe across Quick Settings' tile pager (" + pager.toShortString() + ") did not turn it in 3 s (" +
-                        (if (after == before) "nor in 10 s more" else "its labels changed within 10 s more") +
-                        "); windows on screen, top first: " + Capture.windowsOnScreen().joinToString("; ") +
-                        "; SystemUI showed: " + before,
-                )
-            }
-            probe("recorder: Quick Settings' tile pager turned a page")
         }
-        throw AssertionError("Quick Settings showed no screen-record tile on " + (PAGES + 1) + " pages; SystemUI shows: " + systemUiLabels())
+        throw AssertionError(
+            "Quick Settings showed no screen-record tile after " + DRAGS + " drags; windows on screen, top first: " +
+                Capture.windowsOnScreen().joinToString("; ") + "; the pager shows: " + systemUiLabels(pager()) +
+                "; SystemUI shows: " + systemUiLabels(),
+        )
     }
+
+    /** One page dragged to the left across [pager] in single motion events, held still for a second, then let go. */
+    private fun drag(pager: Rect) {
+        fun event(action: String, twentieth: Int) =
+            shellText("input motionevent " + action + " " + (pager.left + pager.width() * twentieth / 20) + " " + pager.centerY())
+        event("DOWN", 19)
+        for (twentieth in 18 downTo 1) event("MOVE", twentieth)
+        SystemClock.sleep(1_000)
+        event("UP", 1)
+    }
+
+    /** Quick Settings' tile pager: the smallest scrollable of SystemUI's. */
+    private fun pager(): Rect = device.findObjects(By.pkg(SYSTEMUI).scrollable(true)).map { it.visibleBounds }
+        .minByOrNull { it.width() * it.height() }
+        ?: throw AssertionError("Quick Settings has no scrollable tile pager; SystemUI shows: " + systemUiLabels())
 
     /**
      * Quick Settings expanded in full, told by its Edit control (the shade's top tiles alone have none, on kc36 and
@@ -202,15 +213,24 @@ class RecordingTest {
         throw AssertionError("Quick Settings never opened in full (no Edit control); SystemUI shows: " + systemUiLabels())
     }
 
-    /** Every text and description SystemUI's windows show (the window hierarchy's), for a tile that is not found. */
-    private fun systemUiLabels(): String {
+    /** Every text and description SystemUI's windows show (the window hierarchy's), or those inside [bounds] alone. */
+    private fun systemUiLabels(bounds: Rect? = null): String {
         val out = java.io.ByteArrayOutputStream()
         device.dumpWindowHierarchy(out)
         val label = Regex("(?:text|content-desc)=\"([^\"]+)\"")
         return Regex("<node [^>]*>").findAll(out.toString("UTF-8")).map { it.value }
             .filter { it.contains("package=\"$SYSTEMUI\"") }
+            .filter { node -> bounds == null || within(bounds, node) }
             .flatMap { node -> label.findAll(node).map { it.groupValues[1] } }
             .distinct().take(60).joinToString(" | ")
+    }
+
+    /** Whether a hierarchy dump's node lies inside [bounds], by its own bounds="[l,t][r,b]". */
+    private fun within(bounds: Rect, node: String): Boolean {
+        val at = Regex("bounds=\"\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\]\"").find(node)
+            ?: throw AssertionError("a node of the window hierarchy has no bounds")
+        val (left, top, right, bottom) = at.groupValues.drop(1).map { it.toInt() }
+        return bounds.contains(Rect(left, top, right, bottom))
     }
 
     private fun recording(): Boolean = shellText("dumpsys media_projection").contains(SYSTEMUI)
@@ -250,7 +270,7 @@ class RecordingTest {
         const val SYSTEMUI = "com.android.systemui"
 
         /** The Quick Settings pages past the first that are searched for the tile. */
-        const val PAGES = 3
+        const val DRAGS = 8
 
         /** The full Quick Settings panel's Edit control, by its description ("Edit order of Quick Settings."). */
         val FULL: Pattern = Pattern.compile("(?i)edit order of quick settings.*")

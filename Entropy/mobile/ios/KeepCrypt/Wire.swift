@@ -363,10 +363,13 @@ enum Mode: UInt8 {
     case diceOnly = 2
 }
 
-/// The uncredited extras a phone gives while collecting (MA:139-140).
+/// The uncredited extras a phone gives while collecting (MA:139-147; the camera and the microphone, M8 E1,
+/// only when switched on).
 enum Extra: UInt8 {
     case inputTiming = 1
     case motion = 2
+    case camera = 3
+    case microphone = 4
 }
 
 /// The device leg's credit, in bits: what it has, and what the commitment needs.

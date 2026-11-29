@@ -128,7 +128,7 @@ The seed exists only in the app's memory during the ceremony; the only thing tha
 | No analytics or crash SDKs | None in dependencies | None; App Privacy label "Data Not Collected" | Dependency allow-list |
 | Memory | Session wiped on discard, finish or timeout | Same | FFI tests assert wipe on every exit path |
 
-**Collision checks stay offline too.** The app never goes online to check a seal: it reads a signed snapshot through the file picker, or shows a check QR for a second device and takes the go-ahead back by camera or typed code. Camera permission is asked for only when the user scans a go-ahead QR or turns on the camera extra. Registration uses the same second-device QR.
+**Collision checks stay offline too.** The app never goes online to check a seal: it reads a signed snapshot through the file picker, or shows a check QR for a second device and takes the go-ahead back by camera or typed code. Camera permission is asked for only when the user scans a go-ahead QR or turns on the camera extra, and microphone permission only when the user turns on the microphone extra. Registration uses the same second-device QR.
 
 ## Entropy sources on phones
 
@@ -140,8 +140,11 @@ Phones do not expose a raw hardware noise source to apps, so the device leg is t
 | Physical dice | In-app 1 to 6 pad | Same | User leg, 2.585 bits per roll |
 | Touch and button timing | Event timestamps in nanoseconds | Same | Mixed in, zero credit |
 | Motion sensors | `SensorManager` accelerometer and gyroscope | Core Motion accelerometer and gyroscope | Mixed in, zero credit |
-| Camera raw frames | Optional, off by default; camera permission | Optional, off by default; camera permission | Mixed in, zero credit |
+| Camera frames (luminance as the phone gives it, lens covered) | Optional, off by default; camera permission | Optional, off by default; camera permission | Mixed in, zero credit |
+| Microphone raw PCM | Optional, off by default; microphone permission | Optional, off by default; microphone permission | Mixed in, zero credit |
 | Snake and Tetris | Optional waiting screen; pieces from core's `game_random` (its own `getrandom` call), never the pool | Same | Only their touch timing is mixed in |
+
+**The camera and microphone extras.** Two switches on Device entropy, off at every ceremony. Turning one on asks for its permission if the phone has not given it; refused or missing, the switch stays off and the ceremony goes on without it. On, it takes at most 30 frames, or 2 seconds of sound, straight into the session as an uncredited extra before the commitment, and stops; it also stops when switched off, when the screen is left and when the app is left. Nothing is recorded, saved, shown or sent, every buffer is wiped, and a source that was started and then fails halts the session. The phone's own camera and microphone indicators show while one runs.
 
 The app explains the default mode in one sentence: "Your seed is safe if either your phone or your dice are honest."
 
@@ -172,7 +175,7 @@ The phone ceremony mirrors the Pi screen for screen, so one user guide and one v
 3. **Go offline.** Shows the airplane-mode and Wi-Fi state; the Start button stays disabled until both say offline.
 4. **Home.** New seed, Dice-only seed, Check a backup, Load registry snapshot, Verify another device's ceremony, About.
 5. **Length.** 12 words (default; fills one KeepCrypt Hinge or Screw) or 24.
-6. **Device entropy.** Motion and touch extras are mixed in, with optional Snake or Tetris; the OS CSPRNG is read at the commitment.
+6. **Device entropy.** Motion and touch extras are mixed in, and the camera and microphone if switched on, with optional Snake or Tetris; the OS CSPRNG is read at the commitment.
 7. **Commitment.** C as 16 groups of 4 hex characters.
 8. **Dice.** 1 to 6 pad with undo; count and bits only, never the roll history.
 9. **Check for collisions.** The same prompt and seal card as the Pi: automatic with a loaded snapshot; otherwise the user scans the check QR with the website or the offline checker app on a second device, then scans the go-ahead QR back with the camera (works in airplane mode) or types the go-ahead code. Only a verified go-ahead reveals the words; a Stop wipes the session unseen and offers "Add fresh entropy", and "Cannot check" wipes it and offers "Start again". Both restart through `Wiped::restart`, never a fresh `Session::new`, as on the Pi.

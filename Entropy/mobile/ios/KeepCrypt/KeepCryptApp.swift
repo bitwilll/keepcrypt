@@ -28,7 +28,7 @@ struct KeepCryptApp: App {
         #endif
         let model = CeremonyModel(
             core: Core.shared, worker: QueueWorker(), clock: clock, date: SystemDate(),
-            motion: CoreMotionSource(), testRegistry: registry)
+            motion: CoreMotionSource(), camera: CameraSource(), microphone: MicrophoneSource(), testRegistry: registry)
         _model = StateObject(wrappedValue: model)
         let pickers = ScreenPickers()
         _pickers = StateObject(wrappedValue: pickers)

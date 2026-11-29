@@ -69,6 +69,10 @@ name = "source_substitution"
 required-features = ["test-sources"]
 
 [[test]]
+name = "extras_quota"
+required-features = ["test-sources"]
+
+[[test]]
 name = "error_injection"
 required-features = ["test-sources"]
 

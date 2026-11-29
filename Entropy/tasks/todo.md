@@ -21091,6 +21091,13 @@ halves: the work that makes a release auditable and reproducible (Stages A-H, ou
   the slowest green run: 1669 s x 1.25 is 2087 s, 35 minutes; the workflow's comment says so. Other macos-26 rows
   near their budgets in that run, unchanged: journeys-5 1825 s of 2040, journeys-4 1701 s of 2040. CI owed: the
   row green.
+- CI at d63747b0 (2026-11-28), all six workflows green: release 46167464550, nightly 46167464374, iPhone
+  46167464321 (macos-26's journeys-2 took 1899 s, inside its 35 minutes, past the old 29), Pi image 46167464324,
+  CI 46167464326, Android 46167464377 (every emulator leg green, API 34 capture and API 36 registry among them).
+  M7-17's owed proof, the Android build job: "Cache hit for: Linux-X64-android-deps-central-3bb55d54...", then the
+  review fetched 499, 227 and 52 files (778, Google's Maven alone, as the local mirror B) and printed "924
+  artifacts: 359 Google's Maven (SHA-256 matched), 551 Maven Central (SHA-1 and PGP matched; 18 by a key since
+  expired), 14 accepted by name ..., 0 failed". M7-18's pager failure did not recur in this run; it stays open.
 - M7-6 (2026-11-22): the arm64 leg runs on every run of the image workflow, with GitHub's six-hour job limit as its
   timeout, until its first runs measure it; if emulation takes most of that, it moves to the weekly schedule, tags and
   dispatches, with the owner's word.
@@ -21341,6 +21348,255 @@ halves: the work that makes a release auditable and reproducible (Stages A-H, ou
 - [ ] The threat-model review and the audit packet delivered; the auditor's sign-off recorded (Q102).
 - [ ] Before the release: I0-I5 and P1 done; a Pixel and a Samsung capture check; the duplicate-seed, watch-only and
       metal read-back drills (BP:330-332) on Pi, Android and iPhone.
+
+## M8: Phase-2 entropy (external TRNG, extras, entropy lab)
+
+PLAN ONLY (2026-11-29): written for the owner's check-in; no implementation code until the owner approves it, and
+M7's PR bitwilll/keepcrypt#12 is not merged (it waits for the owner's word). Branch m8-phase2-entropy, cut from
+m7-hardening.
+
+Gate (docs/build-plan.md:303): credits backed by `ea_non_iid` data; tests prove extras can never satisfy a quota.
+Design's phase-2 gate (docs/design.md:286): credits documented with data; health tests tuned to measured H; extras
+proven unable to reduce output entropy. Depends on M4.
+
+### Stage A: extras can never satisfy a quota (core; no hardware needed)
+- [ ] A1 Property tests in core: any sequence of `add_extra` calls (every ExtraSource, any length up to 1 MiB)
+      leaves the device and dice credit counters unchanged, and `commit` still fails closed below quota.
+- [ ] A2 Extras cannot reduce the output: with fixed getrandom, hwrng and dice records, D and E differ for every
+      distinct extras transcript and never equal the no-extras value's truncation; a pool-transcript test shows
+      each extra is absorbed as `id || len (u64 BE) || data` after, never in place of, a credited record.
+- [ ] A3 `trybuild` compile-fail: no public path constructs a credited source id from an ExtraSource; dice-only
+      mode's `add_extra` does nothing (vector).
+- [x] A4 The offline verifier and vectors gain an extras transcript case (D recomputed with Camera, Microphone,
+      Motion and InputTiming records). Already held: `vectors/agreement.json` has extras cases for all four sources
+      (about 500 each for the camera and the microphone), which `tools/verify` recomputes (it knows 0x0103 and 0x0104).
+
+### Stage B: entropy-lab capture tool and bench image (tools/entropy-lab, pi/os)
+- [ ] B1 `tools/entropy-lab/`: capture raw samples before any hashing to a file (hwrng, and the TRNG's raw mode),
+      1,000,000 samples and `ea_restart`'s 1000 x 1000 restart matrix; a script that runs NIST's `ea_non_iid` and
+      `ea_restart` at a pinned commit and prints H. Lab files are not secrets and never touch a ceremony; rule 8
+      (the only file written is the age backup) is the shipped apps' and firmware's, and the tool is neither:
+      it ships in no image or APK (a gate check proves it).
+- [ ] B2 A separately named bench image (deferred from M4: todo :9526): never shipped, its own marker
+      `KC_BENCH_IMAGE_DO_NOT_SHIP`, refused by the release checks; it runs the capture, the Pi's reboot part of
+      the birthday test (Q42 (b)), exact scrypt peak and locked memory, the hwrng rate, and a forced crash of
+      stop mode.
+- [ ] B3 The lab data (or its SHA-256 and where it is kept, if too large for git) and the reports land in
+      `vectors/entropy-lab/` with the board, temperature and date of each capture.
+
+### Stage C: credits from data (core)
+- [ ] C1 `HWRNG_BITS_PER_BYTE` and the health tests' H (now 4, "until lab data", CLAUDE.md) set to half the
+      measured H or less (docs/design.md:167), the constant citing its data file; cutoffs recomputed; vectors
+      and the verifier's constants follow. CLAUDE.md's "Pi device quota" line changes with it (owner's word).
+- [ ] C2 Source id 0x0003, the external TRNG (Infinite Noise, raw mode): read, health-tested like /dev/hwrng,
+      absorbed, and credited only at its own measured constant. Without data the constant is 0 and the code path
+      cannot credit (test). Fail closed on unplug, short read or a health failure.
+
+### Stage D: Pi extras and TRNG on hardware (pi/app, pi/os)
+- [ ] D1 OS image: USB serial for the TRNG, camera (OV5647, lens covered, raw frames), I2S microphone, I2C IMU;
+      kernel options now forbidden (`MEDIA_SUPPORT`, `I2C`; todo :8923, :10429) allowed by name with the image
+      scan updated; the image stays reproducible (a = b).
+- [ ] D2 Settings: each extra default off; when on, its raw samples go to `Session::add_extra` before the
+      commitment only; never credited, never shown, never stored.
+- [ ] D3 Simulator and tests: fake sensors behind `test-sources` with the `KC_TEST_SOURCE_DO_NOT_SHIP` marker.
+
+### Stage E: phone extras (mobile)
+- [ ] E1 Android and iPhone: camera and microphone extras, default off, each behind its OS permission asked
+      only when switched on; raw frames and PCM to `add_extra`, nothing recorded, saved or shown. Android keeps
+      no INTERNET permission and FLAG_SECURE; iPhone keeps no networking and its capture protections.
+- [ ] E2 The Pi camera go-ahead QR (`verify_bucket_proof_qr`, `GoAhead::BucketProof`; todo :6784, :14111).
+
+### Verification
+- [ ] Every command in CLAUDE.md's list clean; the canaries and banned-API gate cover the new paths (camera,
+      microphone and sensor APIs allowed only in the named extras files).
+- [ ] Stage A's tests and vectors in CI; the release artifact scan refuses the bench image's and lab tool's
+      markers.
+- [ ] `ea_non_iid` and `ea_restart` reports for every credited constant, committed or hashed, reproduced by the
+      script from the data.
+- [ ] On hardware (the owner's reports): a ceremony with the TRNG plugged, unplugged mid-read (halts and wipes),
+      and each extra on and off.
+
+### The owner's answers (2026-11-29)
+- "yes you have Approval to use NIST's entropy assessment tool" (lab only, never shipped).
+- "yes camera and mic does stay in M8": Stage E stays.
+- Hardware: the owner has the Pi; for the microphone and the motion sensor: "do suggest which are compatible in
+  handoff DIY build Document and will get it so accordingly currently build code for those hardware of your
+  reccomendation". Taken as the plan's approval for the stages that follow from it (A, the document, D's code for
+  the recommended parts). M7's merge was not mentioned and is not done.
+- Recommended, in docs/diy-hardware.md (new): GY-521 (MPU-6050, I2C 0x68); MAX4466 microphone amplifier through an
+  ADS1115 (I2C 0x48); Camera Module v1.3 (OV5647) with the Zero's cable; Infinite Noise TRNG and a hub; a stacking
+  header. FOUND: the docs' I2S microphone cannot work with the display HAT: the Zero's header has I2S only on BCM
+  18-21 and the HAT uses 19 (joystick down), 20 (KEY2) and 21 (KEY1) (docs/pi-firmware.md's own pin map). So the
+  microphone is analog on the I2C bus the motion sensor uses; docs/pi-firmware.md's parts row and sensors line now
+  say so. A docs change made on the owner's delegation; for the owner to confirm.
+- [x] A1-A3 (core/tests/extras_quota.rs, 6 tests, `cargo test -p keepcrypt-core --features test-sources --test
+      extras_quota`: "6 passed; 0 failed"): no extra of any kind or size (to 1 MiB, 16,384 records) credits the
+      Pi and `commit` is QuotaUnmet; a healthy hwrng stream sent as extras credits nothing; extras do not complete
+      a window the hwrng left one chunk short; extras add nothing to an earned or a policy credit; 28 extras
+      transcripts give 28 commitments, none the no-extras one; empty data writes no record (the existing
+      "empty-record-skipped" vector's rule); dice-only ignores extras. The compile-fail part of A3 was already
+      held: SourceId is pub(crate) and ExtraSource has no credited variant. A4 (verifier case) is open.
+
+- D (part, 2026-11-29): pi/app/src/device/sensors.rs, the pure drivers for the recommended I2C parts over an
+  `I2cBus` (as hwrng.rs over `RawRead`): `Motion::start` reads WHO_AM_I (0x75) at 0x68, refuses anything but 0x68
+  before any write, then wakes the part (0x6B = 0x01); `read` takes registers 0x3B-0x48, 14 bytes. `Microphone::
+  start` writes the ADS1115's config (0x01 = 0x42E3: A0 to GND, 4.096 V, continuous, 860 samples a second), reads
+  it back (the status bit masked) and refuses any other; `read` takes the conversion register, 2 bytes. Any
+  failed transfer is a `SensorFault`, no retry, no default. Proof (local): `cargo test -p keepcrypt-pi`: "130
+  passed" and "64 passed" (6 new, device::sensors::tests); clippy --workspace --all-targets clean; banned-API gate
+  clean (546 files); canaries pass. Not yet: the Linux glue over rppal's I2c (the module carries an
+  `expect(dead_code)` off tests until then; the Pi target's lint is CI's, this Mac has no ARM gcc), the Settings
+  switches, the kernel's I2C options and /dev/i2c-1 in the image's allow-lists, the simulator's fake parts, and
+  any run on real parts.
+
+- M7's PR bitwilll/keepcrypt#12 merged as cc06970a (2026-11-29, the owner's word: "Continue and merge"), its head
+  pinned to d63747b0; main's tree is d63747b0's. M7's gate itself (auditor, third-party rebuild) is still owed. The
+  lines above that say it is not merged were written before.
+- D2 and D3 (part, 2026-11-29): Home's Settings screen (63 screens now) switches the motion sensor and the
+  microphone, off at every power-on, stored nowhere. `hal::Sensors` gives a 112-byte motion and a 16-byte microphone
+  block; `App::read_block` reads one of each that is on with every hwrng block of step 4, in wiping buffers, into
+  `add_extra`; never outside Collecting, never in dice-only mode. A sensor that is on and fails halts with "motion
+  sensor fault" or "microphone fault" and drops the session. The simulator serves fixed bytes and arms both faults.
+  Proof (local): keepcrypt-pi 134 and 64 passed (4 new app tests: off by default, read once a block only while on,
+  the hwrng progress unchanged, halt on a fault); sim gate 21 passed (new scenario `sensors`, also in the inventory);
+  workspace tests, clippy, fmt and the banned-API gate clean.
+  On the device the switches halt for now (fail closed): PiHal opens no I2C node. WAITING ON THE OWNER: CLAUDE.md
+  rule 8 names the GPIO and SPI nodes only, so `/dev/i2c-1` (rule 8, pi-firmware.md's Process rules, paths.rs, the
+  grep gate, the kernel's I2C options and the forbidden list) is not touched without that word.
+
+- The owner's answers (2026-11-29): "1. yes add security rule also 2. mic change is ok". So: CLAUDE.md rule 8 names
+  the I2C node `/dev/i2c-1`, only once a phase-2 sensor is switched on; the analog microphone through the ADS1115 is
+  settled.
+- D1 (part, 2026-11-29), the I2C node and the glue: pi-firmware.md's Process rules list `/dev/i2c-1`; rppal names it
+  (`I2c::with_bus(1)`), so paths.rs holds no new literal, and the gate's new Device rule holds rppal's I2C to that
+  one call in `device/linux.rs` (with rppal's uart and pwm modules, a grouped or glob import from rppal's root and
+  `clock_speed` refused everywhere in pi/app; 12 fixtures). `I2cSensors` starts a part on its first read, the bus is
+  opened on its first transfer: with both switches off the node is never opened. Pauses: 50 ms after the motion
+  sensor wakes, 2 ms before each microphone sample (a conversion takes 1.2 ms). Kernel: I2C, I2C_CHARDEV and
+  I2C_BCM2835 required; I2C_BCM2708, I2C_BRCMSTB, I2C_GPIO, I2C_MUX and I2C_SLAVE forbidden; config.txt
+  `dtparam=i2c_arm=on` (bcm270x-rpi.dtsi's override at the pin; alias i2c1; the driver's only quirk is no clock
+  stretching). expected/linux.config holds those options but is not yet the build's: the first image build at this
+  commit shows its full diff (I2C=y offers many more drivers), and any it turns on gets a forbidden line.
+  Proof (local): keepcrypt-pi 134 and 69 passed (5 new); the Pi target's clippy, all targets, clean here for the first
+  time (a stub C compiler, for checking alone: `cargo clippy` never links); banned-API gate clean (546 files);
+  --os-config clean; kconfig.sh --selftest 6 passed. Not yet: any run on real parts.
+- CI at e24f67d7 (2026-11-29): Entropy CI 46202392608 green. Pi image 46202392622 failed as foretold, both legs with one
+  hit each, "Kconfig: ... differs from pi/os/expected/linux.config", and the same 329-line diff (a = b): only "is not
+  set" lines and headings added, no option on beyond I2C, I2C_BOARDINFO, I2C_CHARDEV, I2C_HELPER_AUTO and I2C_BCM2835,
+  which the file had, so no further forbidden line is needed. The diff is applied as printed (`patch`; the result's own
+  diff equals it byte for byte); --os-config clean.
+- B1 (part, 2026-11-29): tools/entropy-lab/entropy_lab.py (one file, Python 3.9 standard library): `capture` (1,000,000
+  raw bytes), `restart-row` (the first 1,000 of a boot; a second row of one boot is refused by its boot id),
+  `restart-join` (exactly 1,000 whole rows of 1,000 different boots) and `assess` (NIST's two tools, refused unless
+  both exit 0 and print one H each). It runs on stock Raspberry Pi OS, so the owner's Pi can capture before the bench
+  image exists (tools/entropy-lab/README.md). Marker `KC_ENTROPY_LAB_DO_NOT_SHIP`, refused by the artifact, image and
+  APK scans, which share one marker list (one artifact fixture). Proof (local): --selftest "22 passed, 0 failed" on Python 3.9.6 and
+  the Mac's newer one; banned-API gate clean. In CI's gates job. NOT RUN: NIST's real tool (needs the lab container:
+  this Mac has no Docker daemon running and lacks its libraries) and any real capture; the two output patterns are
+  read from NIST's source on master, to be checked against v1.1.8's own output.
+- Android 46192943736 at 544f54ff: API 36's RecordingTest again (stopping the recorder; "labels changed within 10 s
+  more"). The diagnostic was mine and wrong: it compared every label of SystemUI's, the clock's too (10:18 PM, the
+  test ending at 22:19:02), so neither "late" nor "lost" is shown, and the turn check itself could pass on a minute's
+  change. Both now compare the labels inside the pager's bounds alone, and print both sides. Still open; no retry is
+  added (not reproduced on kc36). Local (kc36): RecordingTest OK 3 of 3 with the change, the pager turned each time.
+
+- CI at 37cbedad (2026-11-29): Pi image 46208288843 green (a = b with the I2C kernel), iPhone 46208288845 and CI
+  46208288841 green; Android 46208288839 failed in API 36's RecordingTest alone, as 46202392637 at e24f67d7.
+- M7-18's open item, the Quick Settings pager, SOLVED: with the pager's own labels compared, both runs say the page
+  never turned ("nor in 10 s more"). Reproduced on kc36 with busy loops in the guest (idle 12 of 12 turned; 16 loops 5 of
+  14). Screenshots from outside show the page dragged and then back on page one. Cause: the swipe's 14 twentieths of the
+  pager are 459 px of 720, at the pager's six-tenths line after the touch slop, so only the swipe's speed turned the
+  page, and a busy emulator loses it. Now a drag of single motion events over 18 twentieths, held a second before its
+  release, up to 8 times, the tile itself the check. A failure to stop the recorder no longer hides the first failure.
+  Proof (kc36): idle 3 of 3 and with 8 busy loops 3 of 3 (with the 14-twentieths drag: 0 of 3), one drag each, 12 of 12.
+
+- CI at 315566a2 (2026-11-29), every job green: Entropy CI 46218847425, Pi image 46218847417 (a = b), iPhone
+  46218847449, Android 46218847530 (API 36's registry part, RecordingTest in it, 1316 s: the first green since
+  cc06970a, after three red).
+
+- The owner's answers (2026-11-29): "yes start, i can t capture pi data, yes git ok": Docker Desktop may be started (and
+  Stage E); the owner cannot capture Pi data; lab data may live in git (vectors/entropy-lab/). So there is no data for
+  Stage C: HWRNG_BITS_PER_BYTE stays 4 and H stays 4 ("until lab data", CLAUDE.md), source 0x0003 stays at credit 0, and
+  M8's gate item "credits backed by `ea_non_iid` data" stays OPEN until someone captures on a Pi.
+- B1, NIST's tool run (2026-11-29, local, Docker arm64): tools/entropy-lab/container builds v1.1.8 at its pinned commit
+  (source archive by SHA-256). Against NIST's own refdata: truerand_8bit "Assessed min entropy: 7.233861455178495", equal;
+  biased-random-bytes 0.25774087100648113, equal; normal 4.10009578311033 (equal to 14 digits). `assess` over
+  NIST's truerand_8bit.bin as a stand-in for both files (not a capture; nothing of it is kept): "H 6.638405 bits a
+  byte", rc 0, 25 s, so both output patterns hold for v1.1.8's real output.
+
+- E1 (part, 2026-11-29): the camera and microphone extras on both phones, as docs/mobile-apps.md's new paragraph says: two
+  switches on Device entropy, off on every entry; the permission asked at the switch alone; refused or missing leaves it
+  off and the ceremony goes on; at most 30 luminance frames (320x240 to 640x480), or 2 seconds of PCM, to core as sources
+  0x0103 and 0x0104, uncredited, every buffer wiped; stopped at the bound, switched off, Continue, the screen or the app
+  left, a wipe; a source that ran and fails halts. Wire bytes 3 and 4 (ffi/src/wire.rs, each pinned by a test). Gate:
+  KtDevice and the new SwDevice name the files that may touch the camera or the microphone, and refuse recorders,
+  encoders, players, previews and the photo library everywhere; one new catch (CameraAccessException in
+  extras/CameraSource.kt, which halts); IosPlist wants both usage strings; RECORD_AUDIO and its feature in the manifests.
+  Choices: a permission found gone or hardware missing before the first sample leaves the switch off, after one halts;
+  Android's bound is per switching on, the iPhone's per entry to the screen (both uncredited); all-zero content is
+  allowed (a covered lens, a muted microphone), a wrong size is not.
+  Proof (local): ffi 18, 29 passed; gate selftest 1983 passed (before the last three fixtures; the push reruns it);
+  --selftest-apk 89, --selftest-ios-app 38, android-emulator.sh 67. Android: core-ffi 36, screens 235, app 11 passed per
+  flavour, link check 0 missing, --apk clean on both; on kc36 and kc34 ExtraRefusedTest (each prompt denied twice,
+  USER_FIXED after the second, a third press asks no more, the commitment reached), PhoneMotionTest, ScanRefusedTest OK.
+  iPhone: KeepCryptTests 159 passed on both flavours; on the simulator the refused microphone, the refused camera and the
+  mixed journey UI tests passed; --ios-app clean.
+  NOT DONE: a real frame or sound on any phone (the emulator and simulator have none), both running at once, the
+  indicators, interruptions on a device.
+- Found, not of M8: scripts/android-local.sh --selftest (not in CI) fails 3 cases, its adb stub having no `am kill` or
+  `pidof` since M7's KillTest; its run lists lacked RecordingTest too, added here with ExtraRefusedTest.
+
+### Proposal for the owner (2026-11-29): the Pi camera, the TRNG and the bench image. Nothing here is done.
+Facts read from the pinned kernel (2569533d6c33) and the makers' pages; what was not found is said so.
+- **P1, the Pi camera (OV5647): what it would change.** Rule 8 and the Process rules: `/dev/video0`, read only, only once
+  the switch is on. Kernel, now forbidden: MEDIA_SUPPORT with VIDEO_DEV, MEDIA_CAMERA_SUPPORT, VIDEO_OV5647 and
+  VIDEO_BCM2835_UNICAM_LEGACY (which select MEDIA_CONTROLLER, VIDEO_V4L2_SUBDEV_API, V4L2_FWNODE and
+  VIDEOBUF2_DMA_CONTIG), and very likely I2C_MUX with its pinctrl mux (ov5647-overlay.dts puts the sensor on i2c_csi_dsi,
+  behind i2c0mux; forbidden with the I2C node). Boot: the sensor is a device-tree overlay, and config.txt may hold no dtoverlay and the boot
+  list no overlay, so it becomes a patch to the Zero's device tree. Code: no new crate and no unsafe for the frames if
+  read(2) works (unicam's io_modes hold VB2_READ; the default mode is 640x480 raw Bayer), unproven without the part.
+  The go-ahead QR needs more: a QR decoder crate on the Pi, parsing whatever is held to the lens (rule 11: a new
+  dependency). What it gives: an uncredited extra, and a QR instead of typing the 8-character go-ahead code.
+- **P2, the Infinite Noise TRNG: what it would change.** It is an FT240X (0403:6015) driven in synchronous bitbang mode
+  through libftdi; the kernel's ftdi_sio gives a serial port and no such mode, so it needs raw USB from our process:
+  `/dev/bus/usb/*` in rule 8 (a pattern over every USB device) and a USB crate (rule 11; a new dependency with unsafe
+  code). 0.864 bits of entropy a raw bit by design (log2 1.82), the maker says. Current sale not confirmed (the maker
+  says it "will soon be produced (again)"). OneRNG looked simpler (a USB serial device) but its raw-mode commands, USB
+  ids and price were not found; ChaosKey is out of production. Until `ea_non_iid` data exists its credit is 0, so today it
+  would add nothing the device counts.
+- **P3, the bench image (B2).** Its tests (reboots, scrypt's peak, the hwrng rate, a forced crash) need someone to run a
+  Pi; the owner cannot capture now.
+- **Recommended:** defer P1, P2 and P3 to a later "M8b", taken up when there is a person with a Pi and the parts; leave
+  MEDIA_SUPPORT, USB_SERIAL and I2C_MUX forbidden; close M8 on A, D's I2C sensors, E1 and B1, with the gate's data item
+  open by name. The shipped device then stays smaller, and no security property waits on any of the three: the dice,
+  getrandom and the tested hwrng carry the seed.
+
+- The owner's answer (2026-11-29): "yesm go ahead continue" to both: P1, P2 and P3 move to M8b (docs/build-plan.md has its
+  row); M8's gate report may list "credits backed by `ea_non_iid` data" as an accepted exception. Not a word on merging
+  or on M9.
+- CI at e5776a41: Android 46240339881 and Pi image 46240339933 green; Entropy CI 46240339842's lint job failed in
+  scripts/banned-api-faults.sh: the gate's new kt_catch_frames was reached by no fixture of its list. The camera fixture
+  added; local: "741 runs (3 ways): 741 passed, 0 failed, in 410 s". The push checks run it from now on.
+
+### M8 gate report (2026-11-29; docs/build-plan.md, the M8 row)
+| Gate item | State |
+| --- | --- |
+| Tests prove extras can never satisfy a quota | MET: core/tests/extras_quota.rs (6), SourceId and ExtraSource's types, 500+ agreement cases a source in the offline verifier, the phones' model tests (device progress unchanged) |
+| Credits backed by `ea_non_iid` data | NOT MET, accepted by the owner as an exception until M8b: no Pi capture exists. `/dev/hwrng` stays at 4 bits a byte and H = 4, no new source is credited at all. The tool, the container and NIST's program are ready and checked against NIST's own answers |
+Done: the I2C motion sensor and microphone on the Pi (drivers, Settings, kernel, gate), the camera and microphone on both
+phones, the entropy lab. Not shown by any run so far: either sensor on a real Pi; a real frame or sound on a real phone.
+Owed from earlier gates and unchanged: M7's auditor, third-party rebuild, minisign key, H3 ruleset, Stage D.
+
+### Needed from the owner before each stage (Stage A needs nothing)
+1. Approval of this plan and of M7's gate (merge of PR bitwilll/keepcrypt#12).
+2. Hardware for B to D: an Infinite Noise TRNG and a USB hub, the Pi camera, an I2S microphone, an I2C IMU; which
+   of these the owner has, and on how many boards and at what temperatures captures can be made (design.md asks
+   for several).
+3. Tools (rule 11, each needs the owner's approval): NIST's SP800-90B_EntropyAssessment (C++, built in the lab
+   container, never shipped), and whatever crate reads the camera and audio on the Pi if the kernel interfaces
+   alone do not do.
+4. Where the lab data lives if it is too large for git.
+5. Whether E (phone camera and microphone extras) stays in M8 or waits: it adds two permissions to each app.
 
 ## Review
 _Added after completion, with pasted proof for every ticked item._

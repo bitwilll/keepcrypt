@@ -1,0 +1,1 @@
+A release artifact must never hold the entropy lab marker: KC_ENTROPY_LAB_DO_NOT_SHIP

@@ -50,17 +50,20 @@ use core::fmt;
 use core::mem;
 
 use keepcrypt_core::{
-    CheckError, CheckedBackup, Checking, Collecting, Committed, CoreError, Discard, GoAhead,
-    HW_BYTES_NEEDED, Mode, NewBackupPassphrase, Platform, ReadbackMismatch, Ready, RegistryDate,
-    Rejected, Rolling, SealPublic, SealRegistration, Sealed, SecretBytes32, SeedLength, Session,
-    VerifiedSnapshot, WatchOnlyExport, Wiped, hwrng_boot_test, registry_key_is_test, self_test,
+    CheckError, CheckedBackup, Checking, Collecting, Committed, CoreError, Discard, ExtraSource,
+    GoAhead, HW_BYTES_NEEDED, Mode, NewBackupPassphrase, Platform, ReadbackMismatch, Ready,
+    RegistryDate, Rejected, Rolling, SealPublic, SealRegistration, Sealed, SecretBytes32,
+    SeedLength, Session, VerifiedSnapshot, WatchOnlyExport, Wiped, hwrng_boot_test,
+    registry_key_is_test, self_test,
 };
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::extras::{StageKind, extra_for};
 use crate::games::{GAME_BYTES, GameBytes, Snake};
 use crate::grid::{CODE_LEN, Grid, MAX_PASSPHRASE};
-use crate::hal::{BuildInfo, Display, FileKind, FileName, Hal, HalError};
+use crate::hal::{
+    BuildInfo, Display, FileKind, FileName, Hal, HalError, MICROPHONE_BLOCK, MOTION_BLOCK,
+};
 use crate::input::{Event, Idle, IdleStep, Key};
 use crate::screen::{Banners, KeyMap, ScreenId};
 use crate::screens::{self, Choice};
@@ -174,6 +177,14 @@ pub struct Plan {
     pub mode: Mode,
 }
 
+/// The uncredited sensors switched on in Settings (M8). Both are off at power-on and nothing stores
+/// the choice; like a loaded snapshot it outlives sessions, until power-off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SensorsOn {
+    pub motion: bool,
+    pub microphone: bool,
+}
+
 /// Everything the screens read: what the build is, and what the app holds.
 pub struct Held {
     pub build: BuildInfo,
@@ -186,6 +197,7 @@ pub struct Held {
     /// A registry snapshot loaded from a stick: it outlives sessions and the idle wipe, until
     /// power-off.
     pub snapshot: Option<VerifiedSnapshot>,
+    pub sensors: SensorsOn,
 }
 
 /// What covers the current screen without leaving it (Q29).
@@ -444,8 +456,8 @@ pub struct App<H: Hal> {
     /// note (`enter_page`) it has not presented yet: a present of another id, or the first one
     /// after `enter_page`, is of a new screen and moves the fence.
     shown: Option<ScreenId>,
-    /// Keys handed to the pool, counted where `key` hands them over: the unit tests' view of the
-    /// app's one `add_extra` call.
+    /// Keys handed to the pool, counted where `key` hands them over: the unit tests' view of
+    /// `key`'s `add_extra` call (`read_block` makes the sensors').
     #[cfg(test)]
     extras: usize,
 }
@@ -472,6 +484,7 @@ impl<H: Hal> App<H> {
                     mode: Mode::Mixed,
                 },
                 snapshot: None,
+                sensors: SensorsOn::default(),
             },
             view: View::new(ScreenId::Boot, Note::None),
             keys: KeyMap::NONE,
@@ -642,14 +655,25 @@ impl<H: Hal> App<H> {
         }
     }
 
-    /// One hwrng block into the session's health tests and pool.
+    /// One hwrng block into the session's health tests and pool, and with it a block from each
+    /// sensor that is switched on, uncredited. Any fault drops the session and halts.
     fn read_block(&mut self) -> Result<(), Stop> {
         let Stage::Collecting(session) = self.take() else {
             return Err(OUT_OF_ORDER);
         };
         let mut block = Zeroizing::new([0u8; 64]);
         self.hal.read_block(&mut block).map_err(Stop::Hal)?;
-        let session = session.add_hw_samples(&block[..]).map_err(Stop::Core)?;
+        let mut session = session.add_hw_samples(&block[..]).map_err(Stop::Core)?;
+        if self.held.sensors.motion {
+            let mut block = Zeroizing::new([0u8; MOTION_BLOCK]);
+            self.hal.read_motion(&mut block).map_err(Stop::Hal)?;
+            session.add_extra(ExtraSource::Motion, &block[..]);
+        }
+        if self.held.sensors.microphone {
+            let mut block = Zeroizing::new([0u8; MICROPHONE_BLOCK]);
+            self.hal.read_microphone(&mut block).map_err(Stop::Hal)?;
+            session.add_extra(ExtraSource::Microphone, &block[..]);
+        }
         self.held.stage = Stage::Collecting(session);
         Ok(())
     }
@@ -821,7 +845,7 @@ impl<H: Hal> App<H> {
                 };
                 return self.choose(choice);
             }
-            (ScreenId::Length | ScreenId::About, Key::Key1)
+            (ScreenId::Length | ScreenId::About | ScreenId::Settings, Key::Key1)
             | (
                 ScreenId::About
                 | ScreenId::IdleWiped
@@ -904,6 +928,12 @@ impl<H: Hal> App<H> {
                 self.enter(ScreenId::UsbInsert, Note::Usb(Flow::Open(FileKind::Kcr)));
             }
             Choice::About => self.enter(ScreenId::About, Note::None),
+            Choice::Settings => self.enter(ScreenId::Settings, Note::None),
+            // The cursor stays on the line pressed, which then names the other way.
+            Choice::MotionOn => self.held.sensors.motion = true,
+            Choice::MotionOff => self.held.sensors.motion = false,
+            Choice::MicrophoneOn => self.held.sensors.microphone = true,
+            Choice::MicrophoneOff => self.held.sensors.microphone = false,
             Choice::Words12 | Choice::Words24 => {
                 self.held.plan.len = match choice {
                     Choice::Words12 => SeedLength::Words12,
@@ -1188,7 +1218,7 @@ mod tests {
     use keepcrypt_core::{BackupFile, SourceFault};
 
     use super::*;
-    use crate::hal::{Buttons, Clock, Display, FileKind, FileName, HwRng, Usb, Written};
+    use crate::hal::{Buttons, Clock, Display, FileKind, FileName, HwRng, Sensors, Usb, Written};
     use crate::screen::{Class, Screen};
     use crate::ui::Frame;
 
@@ -1225,6 +1255,12 @@ mod tests {
         now_ns: u64,
         served: usize,
         hwrng_fault: bool,
+        /// The next motion or microphone read fails.
+        motion_fault: bool,
+        microphone_fault: bool,
+        /// Motion and microphone blocks served.
+        motion_blocks: usize,
+        microphone_blocks: usize,
         /// `Usb::stick`'s answer. Every other call on the stick fails with `NoStick` either way.
         stick: bool,
         /// A display fault on the present tried when `shown` holds this many: it keeps nothing.
@@ -1243,6 +1279,10 @@ mod tests {
                 now_ns: 0,
                 served: 0,
                 hwrng_fault: false,
+                motion_fault: false,
+                microphone_fault: false,
+                motion_blocks: 0,
+                microphone_blocks: 0,
                 stick: false,
                 display_fault_at: None,
                 shown: Vec::new(),
@@ -1329,6 +1369,26 @@ mod tests {
                 *byte = (self.served + offset).to_le_bytes()[0];
             }
             self.served += 64;
+            Ok(())
+        }
+    }
+
+    impl Sensors for Fake {
+        fn read_motion(&mut self, block: &mut [u8; MOTION_BLOCK]) -> Result<(), HalError> {
+            if self.motion_fault {
+                return Err(HalError::Motion);
+            }
+            block.fill(0xA5);
+            self.motion_blocks += 1;
+            Ok(())
+        }
+
+        fn read_microphone(&mut self, block: &mut [u8; MICROPHONE_BLOCK]) -> Result<(), HalError> {
+            if self.microphone_fault {
+                return Err(HalError::Microphone);
+            }
+            block.fill(0x5A);
+            self.microphone_blocks += 1;
             Ok(())
         }
     }
@@ -2878,6 +2938,115 @@ mod tests {
         }
         play(&mut app, &[Key::Press]);
         assert_eq!(app.view.id, ScreenId::UsbInsert);
+    }
+
+    /// Presses Home's Settings, then each of `lines` (0 the motion sensor, 1 the microphone).
+    fn settings(app: &mut App<Fake>, lines: &[usize]) {
+        play(app, &[Key::Up, Key::Press]);
+        assert_eq!(app.view.id, ScreenId::Settings);
+        for &line in lines {
+            while app.view.cursor != line {
+                play(app, &[Key::Down]);
+            }
+            play(app, &[Key::Press]);
+            assert_eq!(app.view.cursor, line);
+        }
+    }
+
+    #[test]
+    fn settings_start_off_switch_each_sensor_alone_and_go_back_home() {
+        let mut app = booted();
+        assert_eq!(app.held.sensors, SensorsOn::default());
+        assert!(!app.held.sensors.motion && !app.held.sensors.microphone);
+        settings(&mut app, &[0]);
+        assert!(app.held.sensors.motion && !app.held.sensors.microphone);
+        play(&mut app, &[Key::Down, Key::Press]);
+        assert!(app.held.sensors.motion && app.held.sensors.microphone);
+        play(&mut app, &[Key::Up, Key::Press]);
+        assert!(!app.held.sensors.motion && app.held.sensors.microphone);
+        play(&mut app, &[Key::Key1]);
+        assert_eq!(app.view.id, ScreenId::Home);
+        assert!(app.held.sensors.microphone);
+    }
+
+    #[test]
+    fn a_sensor_is_read_only_while_on_once_a_block_and_credits_nothing() {
+        for (motion, microphone) in [(false, false), (true, false), (false, true), (true, true)] {
+            let mut app = step_4();
+            app.held.sensors = SensorsOn { motion, microphone };
+            let mut blocks = 0;
+            while app.block_wanted() {
+                let before = blocks;
+                block(&mut app);
+                blocks += 1;
+                assert_eq!(app.hal.motion_blocks, if motion { blocks } else { 0 });
+                assert_eq!(
+                    app.hal.microphone_blocks,
+                    if microphone { blocks } else { 0 }
+                );
+                // The progress is the hwrng's alone: 64 bytes a block.
+                assert_eq!(tested(&app), 64 * (before as u64 + 1));
+            }
+            // The same number of blocks whichever sensors are on.
+            assert_eq!(blocks as u64, HW_BYTES_NEEDED / 64);
+        }
+    }
+
+    #[test]
+    fn sensors_reach_the_pool_and_nothing_reads_them_in_dice_only_mode() {
+        // Every tick of a Mixed step 4 with both on, then the commitment: no read after it.
+        let mut app = step_4();
+        app.held.sensors = SensorsOn {
+            motion: true,
+            microphone: true,
+        };
+        while app.block_wanted() {
+            block(&mut app);
+        }
+        let read = (app.hal.motion_blocks, app.hal.microphone_blocks);
+        play(&mut app, &[Key::Press]);
+        assert_eq!(app.view.id, ScreenId::Commitment);
+        play(&mut app, &[Key::Press]);
+        assert_eq!(app.view.id, ScreenId::Dice);
+        assert_eq!((app.hal.motion_blocks, app.hal.microphone_blocks), read);
+        // Dice-only: step 4 is skipped, so no block and no sensor read.
+        let mut app = booted();
+        app.held.sensors = SensorsOn {
+            motion: true,
+            microphone: true,
+        };
+        play(&mut app, &[Key::Down, Key::Press, Key::Press]);
+        assert_eq!(app.view.id, ScreenId::DiceOnlyNotice);
+        assert!(!app.block_wanted());
+        assert_eq!((app.hal.motion_blocks, app.hal.microphone_blocks), (0, 0));
+    }
+
+    #[test]
+    fn a_sensor_that_is_on_and_fails_halts_and_wipes_and_one_that_is_off_is_never_asked() {
+        for (motion, fault) in [(true, HalError::Motion), (false, HalError::Microphone)] {
+            let mut app = step_4();
+            app.held.sensors = SensorsOn {
+                motion,
+                microphone: !motion,
+            };
+            block(&mut app);
+            app.hal.motion_fault = true;
+            app.hal.microphone_fault = true;
+            block(&mut app);
+            assert_eq!(app.view.id, ScreenId::Halt);
+            assert!(matches!(app.view.note, Note::Halt(Stop::Hal(f)) if f == fault));
+            assert!(!matches!(app.held.stage, Stage::Collecting(_)));
+            // No key leaves it.
+            assert!(!app.block_wanted());
+
+            let mut off = step_4();
+            off.hal.motion_fault = true;
+            off.hal.microphone_fault = true;
+            while off.block_wanted() {
+                block(&mut off);
+            }
+            assert_eq!(off.view.id, ScreenId::Hwrng);
+        }
     }
 
     #[test]

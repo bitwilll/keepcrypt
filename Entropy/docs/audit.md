@@ -237,8 +237,9 @@ Defense promised: never trust one environmental source; credit sensors near zero
   below H = 4 but above the APT/RCT cutoffs is not detectable by these tests (DS:89 calls the block closed).
 - "Raw" hwrng samples are whatever the closed BCM2835 block outputs; whether it conditions internally is
   unknown (auditor question).
-- Phase-2 extras (camera, microphone) and the M8 gate "tests prove extras can never satisfy a quota" (BP:301)
-  are future; today's proof is the test above.
+- Phase-2 extras (M8): the Pi's motion sensor and microphone over I2C, the phones' camera and microphone. The M8 gate
+  "tests prove extras can never satisfy a quota" (BP:303) is core/tests/extras_quota.rs, beside the test above.
+- The hwrng's credit is not yet backed by `ea_non_iid` data (no Pi capture has been made): 4 bits a byte stays.
 
 #### Findings
 - None.

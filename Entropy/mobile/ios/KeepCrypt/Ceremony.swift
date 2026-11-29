@@ -25,9 +25,11 @@ enum Ceremony {
         /// The bridge or the app broke its own contract: a value the app cannot have made, a wipe
         /// that did not happen.
         case bridge
-        /// The camera could not be opened for the scan after access was granted (GoAheadScanner): its
-        /// error has no answer but the app's end (rule 3).
+        /// The camera could not be opened for the scan or its extra after access was granted
+        /// (GoAheadScanner, CameraSource): its error has no answer but the app's end (rule 3).
         case camera
+        /// The same of the microphone for its extra (MicrophoneSource).
+        case microphone
     }
 
     /// Halts the slot, which drops everything it held, wipes Core's reply buffer and ends the process
@@ -86,6 +88,35 @@ let insertsPerDevice = 12
 
 /// The read-back's Done takes three letters (the fourth face blank) or four (the letter pad's capacity).
 let readbackMinLetters = 3
+
+/// The camera extra's bound: this many frames a ceremony's Device entropy (docs/mobile-apps.md, "The camera
+/// and microphone extras"), each a luminance plane of at most 640 x 480 (the vga640x480 preset).
+let cameraFrames = 30
+let cameraFrameBytes = 640 * 480
+
+/// The microphone extra's bound: 2 seconds of its raw PCM, and never more than 2 seconds of 48 kHz mono
+/// 16-bit's bytes, whatever its format.
+let microphoneSeconds = 2
+let microphoneBytes = microphoneSeconds * 48_000 * 2
+
+/// The camera's or the microphone's switch on Device entropy.
+enum ExtraSwitch: Equatable {
+    /// Off, as every time the screen is entered.
+    case off
+    /// Switched on, the phone not having answered yet: still shown as off.
+    case asking
+    /// The source runs.
+    case on
+    /// Its bound is in the pool and it has stopped.
+    case mixed
+    /// Off: the phone did not allow it.
+    case refused
+    /// Off: the phone has none.
+    case missing
+
+    /// The source is started, or may be once the phone answers.
+    var live: Bool { self == .asking || self == .on }
+}
 
 /// What covers the screen without leaving it.
 enum Overlay: Equatable {
@@ -203,6 +234,9 @@ struct UiState {
     var dice: DiceProgress?
     /// The ceremony is dice-only, which the dice screen says.
     var diceOnly = false
+    /// Device entropy's camera and microphone switches.
+    var camera = ExtraSwitch.off
+    var microphone = ExtraSwitch.off
     /// C on the commitment screen, as 16 groups of 4 hex digits (public).
     var commitment: String?
     /// The seal card (public), from Check now on and never on the prompt (lead decision M5-55).
@@ -321,6 +355,27 @@ private final class Pending {
     }
 }
 
+/// The camera's or the microphone's extra as the model runs it (main thread only): its source, its switch in
+/// the state, how much of its bound this Device entropy has taken (frames, or bytes), and the run it is on,
+/// which each start and stop moves on, so a report of an earlier run does nothing.
+private final class ExtraRun {
+    let source: ExtraSource
+    let row: WritableKeyPath<UiState, ExtraSwitch>
+    var taken = 0
+    var run = 0
+
+    init(_ source: ExtraSource, _ row: WritableKeyPath<UiState, ExtraSwitch>) {
+        self.source = source
+        self.row = row
+    }
+
+    /// Stops the source; a report on its way finds its run over.
+    func end() {
+        run += 1
+        source.stop()
+    }
+}
+
 /// A long call's reply, handed from the worker to the main thread.
 private final class Handed<T> {
     var reply: Reply<T>?
@@ -328,8 +383,8 @@ private final class Handed<T> {
 
 /// The one owner of the slot's use (Android's CeremonyModel, ported; docs/mobile-apps.md, "Session
 /// lifetime", "When something fails" and "Screens and user flow"). The app makes it once with its seams
-/// (Seams.swift): Core, the worker for long calls, the monotonic clock, the UTC date, the motion source
-/// and the build's testRegistry flag. Every method runs on the main thread, as Android's.
+/// (Seams.swift): Core, the worker for long calls, the monotonic clock, the UTC date, the motion source,
+/// the camera and microphone extras and the build's testRegistry flag. Every method runs on the main thread, as Android's.
 ///
 /// - Every core call goes through call, which keeps the first halt's reason: a halt ends on the stop
 ///   screen, which names it and which no input leaves; only its "Close app" does (Ceremony.halt).
@@ -375,6 +430,8 @@ final class CeremonyModel: ObservableObject {
     private let clock: MonotonicClock
     private let date: UtcDate
     private let motion: MotionSource
+    private let camera: ExtraRun
+    private let microphone: ExtraRun
     private let latch = HaltLatch()
     private let timers: Timers
 
@@ -415,12 +472,17 @@ final class CeremonyModel: ObservableObject {
     /// The loaded registry snapshot's header: Check now then runs the check against it on its own.
     private var snapshot: RegistryHeader?
 
-    init(core: CeremonyCore, worker: Worker, clock: MonotonicClock, date: UtcDate, motion: MotionSource, testRegistry: Bool) {
+    init(
+        core: CeremonyCore, worker: Worker, clock: MonotonicClock, date: UtcDate, motion: MotionSource,
+        camera: ExtraSource, microphone: ExtraSource, testRegistry: Bool
+    ) {
         self.core = core
         self.worker = worker
         self.clock = clock
         self.date = date
         self.motion = motion
+        self.camera = ExtraRun(camera, \.camera)
+        self.microphone = ExtraRun(microphone, \.microphone)
         self.testRegistry = testRegistry
         timers = Timers(clock: clock)
     }
@@ -474,9 +536,13 @@ final class CeremonyModel: ObservableObject {
 
     /// The app went to the background (the scene's background phase, Android's stop), not for a picker
     /// the app opened (the picker rule). During a long call and on a Protected screen the session is
-    /// discarded at once; on a Public screen the privacy cover goes up and the background time starts.
+    /// discarded at once; on a Public screen the privacy cover goes up and the background time starts. The
+    /// camera and the microphone stop, and their switches show off. A permission prompt leaves the scene
+    /// inactive, never in the background, so it is no leaving.
     func appLeft() {
-        if stopped() || !foreground { return }
+        if stopped() { return }
+        stopExtras()
+        if !foreground { return }
         if !timers.left() { return }
         foreground = false
         let screen = state.screen
@@ -691,10 +757,122 @@ final class CeremonyModel: ObservableObject {
         if pressOn(.length) { start(words, mode) }
     }
 
-    /// Device entropy's Continue: the commitment, which reads the phone's random source and fixes D (no
-    /// extra reaches the pool after it), then Commitment with C.
+    /// Device entropy's Camera switch: on, off, or on again.
+    func cameraSwitched() { switched(camera) }
+
+    /// Device entropy's Microphone switch.
+    func microphoneSwitched() { switched(microphone) }
+
+    /// A press on an extra's switch (docs/mobile-apps.md, "The camera and microphone extras"): off to on starts
+    /// its source, which asks for its permission only if the phone has not been asked; on to off stops it.
+    /// Nothing once its bound is in the pool. Each start continues the count the last one left, so a ceremony's
+    /// Device entropy takes one bound at most however often the switch is pressed.
+    private func switched(_ extra: ExtraRun) {
+        guard pressOn(.deviceEntropy), collecting() else { return }
+        switch state[keyPath: extra.row] {
+        case .mixed:
+            break
+        case .asking, .on:
+            stopExtra(extra, .off)
+        case .off, .refused, .missing:
+            extra.run += 1
+            let run = extra.run
+            state[keyPath: extra.row] = .asking
+            extra.source.start { [weak self, weak extra] reading in
+                guard let self, let extra, extra.run == run else {
+                    reading.wipe()
+                    return
+                }
+                self.reported(extra, reading)
+            }
+        }
+    }
+
+    /// An extra's source reported, on its present run. A refusal, or a phone with none, leaves the switch off
+    /// and says so; a fault, a frame or a sound that is empty or not its shape, and a sample from a source that
+    /// has not said it started, are failures of a running source, and the session halts (rule 3).
+    private func reported(_ extra: ExtraRun, _ reading: ExtraReading) {
+        guard collecting(), state[keyPath: extra.row].live else {
+            reading.wipe()
+            return
+        }
+        switch reading {
+        case .started:
+            state[keyPath: extra.row] = .on
+        case .refused:
+            stopExtra(extra, .refused)
+        case .missing:
+            stopExtra(extra, .missing)
+        case .left:
+            stopExtra(extra, .off)
+        case .frame(let bytes):
+            frame(extra, bytes)
+        case .sound(let bytes, let bytesPerSecond):
+            sound(extra, bytes, bytesPerSecond)
+        case .failed:
+            failClosed()
+        }
+    }
+
+    /// One camera frame into the pool; after the last of the bound the camera stops.
+    private func frame(_ extra: ExtraRun, _ bytes: Secret) {
+        guard extra === camera, state.camera == .on, (1...cameraFrameBytes).contains(bytes.count) else {
+            bytes.wipe()
+            failClosed()
+            return
+        }
+        self.extra(.camera, bytes)
+        extra.taken += 1
+        if extra.taken >= cameraFrames, collecting() { stopExtra(extra, .mixed) }
+    }
+
+    /// Sound into the pool, the piece that reaches the bound cut to it; then the microphone stops.
+    private func sound(_ extra: ExtraRun, _ bytes: Secret, _ bytesPerSecond: Int) {
+        guard extra === microphone, state.microphone == .on, bytes.count > 0, bytesPerSecond > 0 else {
+            bytes.wipe()
+            failClosed()
+            return
+        }
+        let bound = bytesPerSecond < microphoneBytes / microphoneSeconds ? bytesPerSecond * microphoneSeconds : microphoneBytes
+        let room = max(0, bound - extra.taken)
+        let piece = bytes.count <= room ? bytes : trimmed(bytes, to: room)
+        extra.taken += piece.count
+        if piece.count > 0 { self.extra(.microphone, piece) }
+        if extra.taken >= bound, collecting() { stopExtra(extra, .mixed) }
+    }
+
+    /// The first count of bytes, as a Secret of its own; bytes and the array between are wiped.
+    private func trimmed(_ bytes: Secret, to count: Int) -> Secret {
+        var whole = [UInt8](repeating: 0, count: bytes.count)
+        bytes.copyBytes(into: &whole, at: 0)
+        bytes.wipe()
+        let piece = whole.withUnsafeBytes { raw -> Secret in
+            guard let base = raw.baseAddress else { Ceremony.halt(.bridge) }
+            return Secret(copying: base, count: count)
+        }
+        guard CeremonyModel.wipe(&whole) else { Ceremony.halt(.bridge) }
+        return piece
+    }
+
+    /// An extra's source stops, and its switch shows what it came to.
+    private func stopExtra(_ extra: ExtraRun, _ shown: ExtraSwitch) {
+        extra.end()
+        state[keyPath: extra.row] = shown
+    }
+
+    /// Both stop, as Continue and leaving the app do: a switch that was on shows off.
+    private func stopExtras() {
+        for extra in [camera, microphone] where state[keyPath: extra.row].live {
+            stopExtra(extra, .off)
+        }
+    }
+
+    /// Device entropy's Continue: the camera and the microphone stop; then the commitment, which reads the
+    /// phone's random source and fixes D (no extra reaches the pool after it), then Commitment with C.
     func deviceEntropyDone() {
-        guard pressOn(.deviceEntropy), short({ $0.commit() }), let commitment = done({ $0.commitment() }) else { return }
+        guard pressOn(.deviceEntropy) else { return }
+        stopExtras()
+        guard short({ $0.commit() }), let commitment = done({ $0.commitment() }) else { return }
         guard commitment.count == Wire.legLength else {
             failClosed()
             return
@@ -1352,8 +1530,10 @@ final class CeremonyModel: ObservableObject {
     /// The platform's end of the model: everything the slot holds goes, the kept Wiped and a loaded
     /// snapshot too, a long call running drops its result, and every pad's entry, QR code, word page,
     /// verdict, passphrase page, confirm choice, export and D on show is wiped, with the backup's, Check
-    /// a backup's and the snapshot's files; the motion source stops.
+    /// a backup's and the snapshot's files; the motion source, the camera and the microphone stop.
     func wipeAll() {
+        motion.stop()
+        stopExtras()
         running?.discarded = true
         session = false
         snapshot = nil
@@ -1379,7 +1559,6 @@ final class CeremonyModel: ObservableObject {
         dropSnapshotFile()
         dropEntries()
         dropChecked()
-        motion.stop()
     }
 
     /// New seed or Dice-only seed, from Length, and every restart, which core takes from the kept Wiped:
@@ -1823,7 +2002,7 @@ final class CeremonyModel: ObservableObject {
     }
 
     /// The next state, and what a screen holds while it shows: the motion source runs only on Device
-    /// entropy; each pad's entry is wiped when its screen leaves; a QR code, word page, verdicts,
+    /// entropy, and so do the camera and the microphone, off each time it is entered; each pad's entry is wiped when its screen leaves; a QR code, word page, verdicts,
     /// passphrase page, confirm choices, export or D the state held and the next one does not are wiped
     /// (rule 5). The backup's encrypted file is wiped once neither the save screen nor a long call shows,
     /// Check a backup's file and entries once neither its entry nor a long call does, and Load registry
@@ -1851,13 +2030,21 @@ final class CeremonyModel: ObservableObject {
         }
         if !next.screen.isWorking { dropSnapshotFile() }
         if next.screen == before { return }
-        if before == .deviceEntropy { motion.stop() }
+        if before == .deviceEntropy {
+            motion.stop()
+            camera.end()
+            microphone.end()
+        }
         if before == .dice { dicePick.wipe() }
         if before == .codeEntry { goAheadCode.wipe() }
         if before == .readbackEntry { readbackLetters.wipe() }
         if before == .backupConfirm || before == .backupCheckEntry { backupLetters.wipe() }
         if before == .bip39Entry { bip39Letters.wipe() }
-        if next.screen == .deviceEntropy { motion.start { [weak self] in self?.motionSample($0) } }
+        if next.screen == .deviceEntropy {
+            camera.taken = 0
+            microphone.taken = 0
+            motion.start { [weak self] in self?.motionSample($0) }
+        }
     }
 
     /// Whether a challenge is the one next holds (its first choice's Secret, the same object).
@@ -2058,6 +2245,18 @@ final class CeremonyModel: ObservableObject {
         bytes.withUnsafeMutableBytes { raw in
             guard let base = raw.baseAddress else { return true }
             return memset_s(base, raw.count, 0, raw.count) == 0
+        }
+    }
+}
+
+extension ExtraReading {
+    /// Wipes what a report nobody takes holds.
+    func wipe() {
+        switch self {
+        case .frame(let bytes), .sound(let bytes, _):
+            bytes.wipe()
+        case .started, .refused, .missing, .left, .failed:
+            break
         }
     }
 }

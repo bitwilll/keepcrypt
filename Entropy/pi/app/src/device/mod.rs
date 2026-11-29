@@ -10,6 +10,7 @@
 //!   - `usb`, exactly one FAT32 stick, mounted read-only for every read, written only as a new
 //!     file (Q39 (f));
 //!   - `rootfs`, the root filesystem's hash prefix for the boot screen and About (Q39 (g));
+//!   - `sensors`, the I2C extras: the motion sensor and the microphone's converter (M8 Stage D);
 //!   - `mode`, how the binary was started: `keepcrypt-pi --stopped` is stop mode (Q35).
 //! - The Linux glue is compiled on Linux alone, in CI's lint and cross jobs and into the image:
 //!   `linux`, with `PiHal`, the drivers on the Pi's devices through rppal and nix, and `run`, the
@@ -26,6 +27,7 @@ mod panel;
 #[cfg(target_os = "linux")]
 mod paths;
 mod rootfs;
+mod sensors;
 mod usb;
 
 #[cfg(test)]

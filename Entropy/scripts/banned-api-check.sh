@@ -94,7 +94,7 @@
 # unreadable file, a file llvm-nm cannot read, no llvm-nm, a TARGET with no rule, bad usage).
 #   Marker     any file holding KC_TEST_SOURCE_DO_NOT_SHIP or KC_TEST_REGISTRY_DO_NOT_SHIP (rule 10),
 #              or KC_SIMULATOR_DO_NOT_SHIP, which pi/sim embeds so no simulator code ships
-#              (tasks/todo.md, M3 Q31 (d))
+#              (tasks/todo.md, M3 Q31 (d)), or KC_ENTROPY_LAB_DO_NOT_SHIP, tools/entropy-lab's (M8 B1)
 #   TestKey    any file holding the 32 bytes of the test registry public key (rule 10; pinned below
 #              and checked against vectors/kcr.json by the selftest)
 #   Format     a file that is not an ELF, Mach-O or ar file (an rlib is an ar file): its symbols
@@ -437,7 +437,7 @@
 # plistlib). Categories:
 #   IosPlist   the Info.plist's hard rules, whatever the expected summary says: CFBundleIdentifier
 #              com.keepcrypt.entropy (Shipping) or com.keepcrypt.entropy.testregistry, MinimumOSVersion
-#              17.0, an NSCameraUsageDescription, none of NSAppTransportSecurity, UIBackgroundModes,
+#              17.0, an NSCameraUsageDescription and an NSMicrophoneUsageDescription, none of NSAppTransportSecurity, UIBackgroundModes,
 #              CFBundleURLTypes, CFBundleDocumentTypes, UTExportedTypeDeclarations,
 #              LSApplicationQueriesSchemes, NSBonjourServices, NSLocalNetworkUsageDescription,
 #              NSUserActivityTypes, UIFileSharingEnabled, LSSupportsOpeningDocumentsInPlace,
@@ -634,7 +634,11 @@
 #              "#[cfg(test)]" on the line right before "mod tests;"; any other tests.rs is an
 #              ordinary device file, and the exception never covers path literals. Crates and
 #              mounts: rppal:: and nix:: appear only under pi/app/src/device/, and so does extern
-#              crate (which could bring either in under another name); MNT_FORCE nowhere in pi/app
+#              crate (which could bring either in under another name); rppal's I2C, whose node is
+#              named by a number and not a path literal, is I2c::with_bus(1) (/dev/i2c-1) in
+#              pi/app/src/device/linux.rs alone, imported there as "use rppal::i2c::{self, I2c};"
+#              alone, and rppal's uart and pwm modules, a grouped or glob import from rppal's root
+#              and clock_speed (a /sys/class read) appear nowhere in pi/app; MNT_FORCE nowhere in pi/app
 #              and MNT_DETACH only in pi/app/src/device/usb.rs. Processes, threads, buffering: the
 #              process and thread modules by any path (process::, thread::, std::process,
 #              std::thread, inside a std::{..} group, a wrapped "    process," or "    thread as
@@ -797,7 +801,10 @@
 #              (the Android end of the airplane-settings seam, lead decision M5-20) also
 #              startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)), whole on one line.
 #   KtDevice   outside the test source sets: the camera (Camera, Camera* classes, camera2,
-#              androidx.camera) only in camera/GoAheadScanner.kt, sensors (Sensor*) only in
+#              androidx.camera) only in camera/GoAheadScanner.kt and extras/CameraSource.kt (M8 E1), the
+#              microphone (AudioRecord, AudioFormat, MediaRecorder) only in extras/MicrophoneSource.kt
+#              (M8 E1), and there, as everywhere, no recorder (MediaRecorder( and its setters, MediaMuxer,
+#              MediaCodec, AudioTrack), sensors (Sensor*) only in
 #              SensorMotionSource.kt (the Android end of the motion-source seam, M5-20), and
 #              Settings.Global (and Settings.Secure and Settings.System) only in secure-ui's
 #              OfflineMonitor.kt.
@@ -1048,6 +1055,13 @@
 #              caught type with its import; there is no test scope (XCTest's XCTAssertThrowsError
 #              needs no catch); no package allow-list (Swift has no kotlinx.coroutines to read);
 #              and no finally rule, since Swift's defer cannot return, break or throw.
+#   SwDevice   (rule 9; M8 E1): AVFoundation, AVFAudio and the AVCapture* and AVAudio* names only in
+#              $sw_app/GoAheadScanner.swift, CameraSource.swift and MicrophoneSource.swift, CoreMotion
+#              and CM names that start CMMotion only in $sw_app/MotionSource.swift; and in every file
+#              nothing that would store, show or replay a frame or sound: AVAudioRecorder,
+#              AVAssetWriter, AVCaptureMovieFileOutput, AVCaptureAudioFileOutput,
+#              AVCapturePhotoOutput, AVCaptureVideoPreviewLayer, AVAudioFile, AVAudioPlayer*, ReplayKit
+#              and the photo library.
 #   SwOpenURL  (rule 9; A2, M6-6): KtIntent in Swift. Any .open( call, openURL, canOpenURL,
 #              OpenURLAction, SwiftUI's Link(, the settings URLs (openSettingsURLString,
 #              openNotificationSettingsURLString), SafariServices, SFSafariViewController,
@@ -1308,11 +1322,11 @@ core: a session, pool input or clock named in the games, game_random named outsi
 games, a second Session::new in pi/app, and a release probe that does not call game_random; and in
 pi/app the firmware's device rules: a path literal outside device/paths.rs or off its list, a file
 API outside device/, a file created outside device/usb.rs or any truncating, appending, renaming or
-directory API, rppal or nix outside device/, MNT_FORCE, MNT_DETACH outside device/usb.rs, a
+directory API, rppal or nix outside device/, any I2C bus but bus 1 in device/linux.rs, MNT_FORCE, MNT_DETACH outside device/usb.rs, a
 process, a thread or BufReader; and a tracked file (git ls-files) under mobile/**/build/,
 mobile/**/.gradle/ or mobile/**/.konan/, or a submodule under mobile/. Under mobile/android, by
 scope (the test source sets, :capture-control, the rest): logging and runtime-built messages,
-fail-open Kotlin and catches outside the four allowed, dialogs, popups and other windows, text
+fail-open Kotlin and catches outside the five allowed, dialogs, popups and other windows, text
 fields and activities but SecureActivity, storage, intents, the camera, sensors and system settings
 outside their files, SDKs, other repositories, local build inputs and the bootstrap's switches in
 build files (and android-gradle.sh), strict locking missing from the root build file, and the
@@ -2002,6 +2016,32 @@ device_crates() {
   grep -n -a -E -e "${L}(rppal|nix)[[:space:]]*::" -e "${L}extern[[:space:]]+crate$R" -- "$1"
 }
 
+# Rule 8 as amended for M8 (the I2C node is /dev/i2c-1 alone), for every pi/app file: rppal builds
+# its I2C, UART and PWM paths from numbers and models, so the path-literal rules cannot see them.
+# I2c:: and with_bus by any path, rppal's i2c, uart and pwm modules, a grouped or glob import from
+# rppal's root (which could hide one) and clock_speed (which reads /sys/class) are hits. In
+# pi/app/src/device/linux.rs alone, sed first deletes the one import and the one open the firmware
+# makes (same h/x shape as device_paths_list).
+device_buses() {
+  buses_by_path "$1"
+}
+
+device_buses_in_linux_rs() {
+  buses_by_path "$1" \
+    -e 's/^([0-9]+:)use rppal::i2c::[{]self, I2c[}];$/\1/' \
+    -e 's/I2c::with_bus[(]1[)]//g'
+}
+
+# buses_by_path FILE SED-EXPRESSION...: device_buses over FILE with the given deletions.
+buses_by_path() {
+  f=$1
+  shift
+  ere='(^|[^A-Za-z0-9_])(I2c[[:space:]]*(::|as[^A-Za-z0-9_])|with_bus([^A-Za-z0-9_]|$)|clock_speed([^A-Za-z0-9_]|$)|rppal[[:space:]]*::[[:space:]]*([{*]|(i2c|uart|pwm)([^A-Za-z0-9_]|$)))'
+  t=$(grep -n -a -E -e "$ere" -- "$f")
+  case $? in 0) ;; 1) return 1 ;; *) return 2 ;; esac
+  kept_hits "$ere" "$@"
+}
+
 # The mount flags (tasks/todo.md, M4 group 8): MNT_FORCE nowhere in pi/app (it abandons writes),
 # MNT_DETACH only in pi/app/src/device/usb.rs, which chooses it for a removed stick.
 mnt_force() {
@@ -2168,6 +2208,11 @@ kt_catch_ioexception() {
 kt_catch_camera() {
   kt_catch_allowing "$1" CameraAccessException android.hardware.camera2.CameraAccessException \
     ReaderException com.google.zxing.ReaderException
+}
+# The camera extra's one catch (M8 E1): CameraAccessException, which ends its run as failed, and a
+# failed run halts the session (the model's extraEnded). It decodes nothing, so no ReaderException.
+kt_catch_frames() {
+  kt_catch_allowing "$1" CameraAccessException android.hardware.camera2.CameraAccessException
 }
 
 # KtFailOpen's names, where the catch list applies (outside the test source sets): it allows KcHalt,
@@ -2662,7 +2707,9 @@ kt_intent_airplane() {
 }
 
 # KtDevice, outside the test source sets: the camera (Camera, Camera* classes such as CameraManager
-# and CameraAccessException, camera2, CameraX) only in app's camera/GoAheadScanner.kt; sensors
+# and CameraAccessException, camera2, CameraX) only in app's camera/GoAheadScanner.kt and
+# extras/CameraSource.kt; the microphone only in extras/MicrophoneSource.kt (M8 E1), and a recorder
+# or an encoder nowhere; sensors
 # (Sensor, SensorManager, SensorEvent...) only in app's SensorMotionSource.kt (the Android end of
 # the motion-source seam, M5-20; the device-entropy screen is shared code in :screens); and the
 # system settings tables (Settings.Global, and Settings.Secure and Settings.System, which hold the
@@ -2670,6 +2717,16 @@ kt_intent_airplane() {
 # and passes.
 kt_camera() {
   grep -n -a -E -e "${L}Camera([A-Z][A-Za-z0-9_]*)?$R" -e '[.]camera2' -e 'androidx[.]camera' -- "$1"
+}
+kt_microphone() {
+  grep -n -a -E -e "${L}(AudioRecord[A-Za-z]*|AudioFormat|MediaRecorder)$R" -- "$1"
+}
+# In every file, the microphone's own included: what would store or replay frames or sound.
+kt_recorder() {
+  grep -n -a -E \
+    -e "${L}MediaRecorder[[:space:]]*[(]" \
+    -e "${L}(MediaMuxer|MediaCodec|MediaProjection[A-Za-z]*|AudioTrack|setOutputFile|setAudioEncoder|setVideoEncoder)$R" \
+    -- "$1"
 }
 kt_sensor() {
   grep -n -a -E -e "${L}Sensor[A-Za-z0-9_]*" -- "$1"
@@ -3240,6 +3297,23 @@ swlog() {
     -e '(^|[^A-Za-z0-9_])(fatalError|preconditionFailure|precondition|assertionFailure|assert)[[:space:]]*[(].*"[^"]*\\[(]' \
     -- "$1"
 }
+
+# SwDevice (rule 9; M8 E1): the camera and the microphone in three named files, motion in one, and
+# nowhere a recorder, a player, a preview or the photo library.
+sw_capture() {
+  grep -n -a -E -e "${L}(AVFoundation|AVFAudio)$R" -e "${L}AV(Capture|Audio)[A-Z]" -- "$1"
+}
+sw_motion() {
+  grep -n -a -E -e "${L}CoreMotion$R" -e "${L}CMMotion[A-Z]" -- "$1"
+}
+sw_recorder() {
+  grep -n -a -E \
+    -e "${L}(AVAudioRecorder|AVAudioFile|AVAudioPlayer[A-Za-z]*|AVAssetWriter[A-Za-z]*|ReplayKit|Photos|PhotosUI)$R" \
+    -e "${L}AVCapture(MovieFileOutput|AudioFileOutput|FileOutput|PhotoOutput|VideoPreviewLayer)$R" \
+    -e "${L}(RPScreenRecorder|PHPhotoLibrary|PHPicker[A-Za-z]*|UIImagePickerController|UIImageWriteToSavedPhotosAlbum)$R" \
+    -- "$1"
+}
+
 
 # SwStorage (rule 8: nothing is persisted; the backup the document picker hands the system is the
 # one file written), under mobile/ios, in every file: UserDefaults (NSUserDefaults too),
@@ -4410,6 +4484,10 @@ EOF
         esac
         report Device mnt_force "$rel"
         case $rel in
+          pi/app/src/device/linux.rs) report Device device_buses_in_linux_rs "$rel" ;;
+          *) report Device device_buses "$rel" ;;
+        esac
+        case $rel in
           pi/app/src/device/linux.rs) report Device device_threads_in_linux_rs "$rel" ;;
           *) report Device device_threads "$rel" ;;
         esac
@@ -4500,6 +4578,7 @@ EOF
             "$kt_screens/CeremonyModel.kt") report KtFailOpen kt_catch_kchalt "$rel" ;;
             "$kt_app/files/Documents.kt") report KtFailOpen kt_catch_ioexception "$rel" ;;
             "$kt_app/camera/GoAheadScanner.kt") report KtFailOpen kt_catch_camera "$rel" ;;
+            "$kt_app/extras/CameraSource.kt") report KtFailOpen kt_catch_frames "$rel" ;;
             *) report KtFailOpen kt_catch "$rel" ;;
           esac
           report KtFailOpen kt_alias "$rel"
@@ -4524,9 +4603,14 @@ EOF
             *) report KtIntent ktintent "$rel" ;;
           esac
           case $rel in
-            "$kt_app/camera/GoAheadScanner.kt") ;;
+            "$kt_app/camera/GoAheadScanner.kt" | "$kt_app/extras/CameraSource.kt") ;;
             *) report KtDevice kt_camera "$rel" ;;
           esac
+          case $rel in
+            "$kt_app/extras/MicrophoneSource.kt") ;;
+            *) report KtDevice kt_microphone "$rel" ;;
+          esac
+          report KtDevice kt_recorder "$rel"
           case $rel in
             "$kt_app/SensorMotionSource.kt") ;;
             *) report KtDevice kt_sensor "$rel" ;;
@@ -4641,6 +4725,12 @@ EOF
           "$sw_ceremony") report SwFailOpen sw_halt_decl "$rel" ;;
           *) report SwFailOpen sw_ceremony_decl "$rel" ;;
         esac
+        case $rel in
+          "$sw_app/GoAheadScanner.swift" | "$sw_app/CameraSource.swift" | "$sw_app/MicrophoneSource.swift") ;;
+          *) report SwDevice sw_capture "$rel" ;;
+        esac
+        [ "$rel" = "$sw_app/MotionSource.swift" ] || report SwDevice sw_motion "$rel"
+        report SwDevice sw_recorder "$rel"
         case $rel in
           "$sw_opensettings") report SwOpenURL sw_open_settings "$rel" ;;
           *) report SwOpenURL sw_open "$rel" ;;
@@ -4921,7 +5011,7 @@ expect() {
       alsook=no
     fi
   fi
-  cats='^(RNG|Network|Clipboard|Rule1|FailOpen|Include|Shell|Device|Build|KtLog|KtFailOpen|KtWindow|KtInput|KtStorage|KtIntent|KtDevice|KtSdk|KtBinary|KtManifest|KtTestChannel|KtSourceSet|KtIos|KtRoot|KtCinterop|FFI|SwLog|SwStorage|SwInput|SwPackage|SwTestHook|SwRoot|SwFailOpen|SwOpenURL): '
+  cats='^(RNG|Network|Clipboard|Rule1|FailOpen|Include|Shell|Device|Build|KtLog|KtFailOpen|KtWindow|KtInput|KtStorage|KtIntent|KtDevice|KtSdk|KtBinary|KtManifest|KtTestChannel|KtSourceSet|KtIos|KtRoot|KtCinterop|FFI|SwLog|SwStorage|SwInput|SwPackage|SwTestHook|SwRoot|SwFailOpen|SwDevice|SwOpenURL): '
   hit=$(printf '%s\n' "$out" | grep -E "$cats")
   count=$(printf '%s\n' "$out" | grep -c -E "$cats")
   ok=no
@@ -5035,6 +5125,7 @@ selftest() {
       swroot-*) want=SwRoot ;;
       swfailopen-*) want=SwFailOpen ;;
       swopenurl-*) want=SwOpenURL ;;
+      swdevice-*) want=SwDevice ;;
       clean-*) want=clean ;;
       *) fail=$((fail + 1)); printf 'FAIL %s: unknown prefix\n' "$name"; continue ;;
     esac
@@ -6035,7 +6126,7 @@ mod tests;' 'cfg-test-on-same-line:#[cfg(test)] mod tests;'; do
   atline=
   for want in RNG Network Clipboard Rule1 FailOpen Include Shell Device Build KtLog KtFailOpen KtWindow KtInput KtStorage \
     KtIntent KtDevice KtSdk KtBinary KtManifest KtTestChannel KtSourceSet KtIos KtRoot KtCinterop FFI SwLog SwStorage SwInput \
-    SwPackage SwTestHook SwRoot SwFailOpen SwOpenURL clean; do
+    SwPackage SwTestHook SwRoot SwFailOpen SwDevice SwOpenURL clean; do
     case "$seen " in *" $want "*) ;; *) fail=$((fail + 1)); echo "FAIL no $want fixture" ;; esac
   done
   # The shard option (M5-63): a shard past the last, a malformed value, a missing one, a further
@@ -6089,8 +6180,9 @@ mod tests;' 'cfg-test-on-same-line:#[cfg(test)] mod tests;'; do
 # "test_registry" (the selftest checks it against kcr.json; the positive controls in
 # scripts/canaries.sh check it against a real test-registry build).
 testkey=42e9fa0e206d4bdf410f987ac7ded54fb02fb49ef277cc425d5fdfdb72c3b94b
-# core's two test markers, and the simulator's (pi/sim/src/lib.rs; tasks/todo.md, M3 Q31 (d)).
-markers='KC_TEST_SOURCE_DO_NOT_SHIP KC_TEST_REGISTRY_DO_NOT_SHIP KC_SIMULATOR_DO_NOT_SHIP'
+# core's two test markers, the simulator's (pi/sim/src/lib.rs; tasks/todo.md, M3 Q31 (d)) and the
+# entropy lab tool's (tools/entropy-lab; M8 B1).
+markers='KC_TEST_SOURCE_DO_NOT_SHIP KC_TEST_REGISTRY_DO_NOT_SHIP KC_SIMULATOR_DO_NOT_SHIP KC_ENTROPY_LAB_DO_NOT_SHIP'
 # The RNG crates of deny.toml's rule-1 block, in its order (the selftest checks the two lists
 # agree): any symbol of one of them in an artifact is a hit.
 rng_crate_names='rand rand_core rand_chacha rand_xoshiro rand_xorshift rand_pcg rand_hc rand_isaac
@@ -8615,7 +8707,7 @@ Symbol: $o.o: rand-family symbol $crate::rngs::next_u32" "$t" "$o.o"
   # Any file, whatever its format: each marker as text, and the key's 32 bytes inside other bytes.
   t=aarch64-linux-android
   for m in source:KC_TEST_SOURCE_DO_NOT_SHIP registry:KC_TEST_REGISTRY_DO_NOT_SHIP \
-    simulator:KC_SIMULATOR_DO_NOT_SHIP; do
+    simulator:KC_SIMULATOR_DO_NOT_SHIP lab:KC_ENTROPY_LAB_DO_NOT_SHIP; do
     mf=$fixture/marker-${m%%:*}.txt
     aexpect "artifact-marker-${m%%:*}-text" 1 "Marker: $mf: ${m#*:}
 Format: $mf: not an ELF, Mach-O or ar file, so its symbols cannot be checked" "$t" "$mf"
@@ -9952,7 +10044,10 @@ def info_hits(d, bundle_id):
         hits.append("MinimumOSVersion is %s, not 17.0" % json.dumps(d.get("MinimumOSVersion")))
     camera = d.get("NSCameraUsageDescription")
     if not isinstance(camera, str) or not camera.strip():
-        hits.append("no NSCameraUsageDescription (the camera is asked for at the scan alone)")
+        hits.append("no NSCameraUsageDescription (the camera is asked for at a scan or its extra's switch)")
+    microphone = d.get("NSMicrophoneUsageDescription")
+    if not isinstance(microphone, str) or not microphone.strip():
+        hits.append("no NSMicrophoneUsageDescription (the microphone is asked for at its extra's switch)")
     for key in FORBIDDEN:
         if key in d:
             hits.append("holds %s" % key)
@@ -10408,6 +10503,8 @@ EOF
 	<string>17.0</string>
 	<key>NSCameraUsageDescription</key>
 	<string>The camera reads the go-ahead QR code.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>The microphone extra.</string>
 	<key>UTImportedTypeDeclarations</key>
 	<array>
 		<dict>
@@ -10558,6 +10655,9 @@ EOF
   iplist camera 's|<key>NSCameraUsageDescription</key>|<key>NSOtherUsageDescription</key>|'
   inew camera "$st/clean" "$st/camera.plist"
   icase ios-plist-no-camera-string Shipping 1 "IosPlist: $a/Info.plist: no NSCameraUsageDescription" ": 2 hit(s)"
+  iplist microphone 's|<key>NSMicrophoneUsageDescription</key>|<key>NSOtherUsageDescription</key>|'
+  inew microphone "$st/clean" "$st/microphone.plist"
+  icase ios-plist-no-microphone-string Shipping 1 "IosPlist: $a/Info.plist: no NSMicrophoneUsageDescription" ": 2 hit(s)"
   iplist zip 's|<string>kcr</string>|<string>zip</string>|'
   inew zip "$st/clean" "$st/zip.plist"
   icase ios-plist-another-imported-type Shipping 1 'imported types [["age"], ["zip"]], not .age and .kcr alone' ": 2 hit(s)"

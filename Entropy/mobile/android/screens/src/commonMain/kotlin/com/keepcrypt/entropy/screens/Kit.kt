@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +29,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isSensitiveData
 import androidx.compose.ui.semantics.liveRegion
@@ -302,6 +304,32 @@ fun KitButton(text: String, tag: String, enabled: Boolean = true, modifier: Modi
         style = KitType.button.copy(color = colour),
     )
 }
+
+/**
+ * A switch: a button's frame, its text the label and the state ("Use the camera: off"), with the switch
+ * role, so TalkBack says the label (its description) and, by the role, on or off. A disabled one is
+ * grey, takes no tap, and TalkBack says it is disabled. The model decides what a press does, so
+ * onPress hands on no state.
+ */
+@Composable
+fun KitSwitch(label: String, tag: String, on: Boolean, enabled: Boolean = true, onPress: () -> Unit) {
+    val colour = if (enabled) KitColors.text else KitColors.muted
+    BasicText(
+        switchText(label, on),
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+            .border(2.dp, colour)
+            .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = { onPress() })
+            .padding(16.dp)
+            .semantics { contentDescription = label }
+            .testTag(tag),
+        style = KitType.button.copy(color = colour),
+    )
+}
+
+/** A switch's text: its label and its state. */
+fun switchText(label: String, on: Boolean): String = label + (if (on) ": on" else ": off")
 
 /** The notice line above a screen: why the last session was wiped, black on the warning yellow, a polite live region (U3g). */
 @Composable

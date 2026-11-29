@@ -31,6 +31,9 @@ final class ScreenTextsTests: XCTestCase {
             StartTexts.goOfflineNeeds, StartTexts.start, StartTexts.homeModes, StartTexts.newSeed, StartTexts.diceOnlySeed,
             StartTexts.checkBackup, StartTexts.loadSnapshot, StartTexts.about, StartTexts.noSnapshot, StartTexts.lengthNote,
             StartTexts.twelveWords, StartTexts.twentyFourWords, StartTexts.safeIfEither, StartTexts.deviceEntropyNote,
+            StartTexts.extrasNote, StartTexts.cameraLabel, StartTexts.cameraOn, StartTexts.cameraMixed,
+            StartTexts.cameraRefused, StartTexts.cameraMissing, StartTexts.microphoneLabel, StartTexts.microphoneOff,
+            StartTexts.microphoneOn, StartTexts.microphoneMixed, StartTexts.microphoneRefused, StartTexts.microphoneMissing,
             StartTexts.commitmentNote, StartTexts.picked, StartTexts.undo, StartTexts.confirm, StartTexts.done,
             StartTexts.diceMinimum, StartTexts.diceCap, StartTexts.diceHow, StartTexts.diceOnly, appName,
             ShellTexts.working, ShellTexts.stopped, ShellTexts.stopNote, ShellTexts.closeApp, ShellTexts.coverLine,
@@ -78,6 +81,12 @@ final class ScreenTextsTests: XCTestCase {
             XCTAssertTrue(source.contains("\"" + text + "\""), "not Android's: " + text)
         }
         XCTAssertEqual(stopLine(nil), stopLine(.internal), "no reason: internal's line, as Android's")
+        // Built from parts there: the camera's frames, as Extras.kt bounds them, and a switch's text.
+        XCTAssertEqual(StartTexts.cameraOff, "Cover the camera lens, then switch this on: up to 30 frames are mixed in.")
+        XCTAssertTrue(source.contains("\"Cover the camera lens, then switch this on: up to $EXTRA_FRAMES frames are mixed in.\""))
+        XCTAssertTrue(source.contains("label + (if (on) \": on\" else \": off\")"))
+        XCTAssertEqual(switchText(StartTexts.cameraLabel, false), "Use the camera: off")
+        XCTAssertEqual(switchText(StartTexts.microphoneLabel, true), "Use the microphone: on")
         // Built from parts there: the version, and the two file names' suffixes.
         XCTAssertTrue(source.contains("const val APP_VERSION = \"" + appVersion + "\""))
         XCTAssertTrue(source.contains("\"$APP_VERSION development build: do not use for real funds.\""))

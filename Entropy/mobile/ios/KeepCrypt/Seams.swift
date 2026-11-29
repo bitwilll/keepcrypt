@@ -2,7 +2,7 @@
 // model is given when it is made, each the platform's here and a fake in KeepCryptTests, so the model is
 // the same code under both. Core itself (every core call the model makes, short or long), the worker the
 // long calls run on, the monotonic clock every timer reads, the UTC date a snapshot's freshness is judged
-// on, and the motion source Device entropy mixes in; and the screens' seams the model's entry points take
+// on, the motion source Device entropy mixes in, and the camera and microphone it may (M8 E1); and the screens' seams the model's entry points take
 // (the document pickers, the places and files they hand back) and the scan's stops. The offline check is
 // no seam here: OfflineCheck.swift's monitor runs for the process's life (C5) and reports every change to
 // the model's pathReported, where Android's model starts its monitor on each return.
@@ -78,6 +78,33 @@ protocol UtcDate: AnyObject {
 /// it when that screen leaves, so samples reach core only until the commitment.
 protocol MotionSource: AnyObject {
     func start(_ report: @escaping (Secret) -> Void)
+    func stop()
+}
+
+/// What the camera or the microphone extra reports to the model, each on the main thread.
+enum ExtraReading {
+    /// The permission stands and the source runs: what it takes follows, until stop.
+    case started
+    /// The phone did not allow it, or restricts it; nothing ran.
+    case refused
+    /// The phone has none the app can use; nothing ran.
+    case missing
+    /// One camera frame's luminance plane, row by row. The model wipes it.
+    case frame(Secret)
+    /// Raw PCM as the microphone gave it, and its format's bytes in a second. The model wipes it.
+    case sound(Secret, bytesPerSecond: Int)
+    /// It was interrupted as the app went to the background: leaving, not a fault.
+    case left
+    /// It failed, or was interrupted while the app is in front: the session halts.
+    case failed
+}
+
+/// The camera or the microphone as an extra (docs/mobile-apps.md, "The camera and microphone extras"; M8 E1),
+/// off until switched on, never credited: start asks for its permission only if the phone has not been asked,
+/// then runs and reports until stop; the model holds the bounds and stops it. Nothing reaches report after
+/// stop, a prompt's answer still to come included. It records, shows, stores and logs nothing.
+protocol ExtraSource: AnyObject {
+    func start(_ report: @escaping (ExtraReading) -> Void)
     func stop()
 }
 

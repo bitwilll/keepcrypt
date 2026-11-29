@@ -117,7 +117,9 @@ struct Screens: View {
         case .length:
             LengthScreen(testRegistry: registry, onWords: model.chooseLength, onBack: model.back)
         case .deviceEntropy:
-            DeviceEntropyScreen(testRegistry: registry, onContinue: model.deviceEntropyDone)
+            DeviceEntropyScreen(
+                state: state, testRegistry: registry, onCamera: model.cameraSwitched, onMicrophone: model.microphoneSwitched,
+                onContinue: model.deviceEntropyDone)
         case .commitment:
             CommitmentScreen(state: state, testRegistry: registry, onContinue: model.commitmentDone)
         case .dice:

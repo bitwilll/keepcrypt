@@ -108,7 +108,8 @@ tools='awk basename cmp dirname find git grep mktemp od rm rustc sed sort tr'
 # kt_canary and kept_hits from each caller; the near misses' offline.py names PowerShell's
 # clipboard aliases as variables, so psline's second grep runs; and the app's GoAheadScanner.kt
 # with a task name and a package mention on one line takes kt_tasks_scanner to
-# kt_tasks_and_packages' awk. The Swift rules' allowed files (M6 item A1): the offline check, whose
+# kt_tasks_and_packages' awk; extras/CameraSource.kt's catch (M8 E1) takes kt_catch_frames to
+# kt_catch_allowing. The Swift rules' allowed files (M6 item A1): the offline check, whose
 # import and monitor take sw_network_import_offline and sw_nw_offline to kept_hits, the secure
 # layer, whose isSecureTextEntry takes sw_secure_entry there and whose UITextField runs the scan's
 # second grep after the loop, the module map, and the project file, whose KC_TEST_HOOKS takes
@@ -124,6 +125,7 @@ clean-kt-shipping-allowed/mobile/android/app/src/main/kotlin/com/keepcrypt/app/S
 clean-kt-shipping-allowed/mobile/android/app/src/main/kotlin/com/keepcrypt/entropy/AirplaneSettingsIntent.kt
 clean-kt-shipping-allowed/mobile/android/app/src/main/kotlin/com/keepcrypt/entropy/CrashHandler.kt
 clean-kt-shipping-allowed/mobile/android/app/src/main/kotlin/com/keepcrypt/entropy/KeepCryptApp.kt
+clean-kt-shipping-allowed/mobile/android/app/src/main/kotlin/com/keepcrypt/entropy/extras/CameraSource.kt
 clean-kt-shipping-allowed/mobile/android/app/src/main/kotlin/com/keepcrypt/entropy/files/Documents.kt
 clean-kt-shipping-allowed/mobile/android/screens/src/commonMain/kotlin/com/keepcrypt/entropy/screens/CeremonyModel.kt
 clean-device-allowed/pi/app/src/device/linux.rs

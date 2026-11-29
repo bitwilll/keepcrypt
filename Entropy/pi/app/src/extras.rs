@@ -7,7 +7,8 @@
 //!   same whether or not a game is open.
 //! - Nothing else is forwarded: no tick, nothing after the commitment (C fixes D, and the
 //!   typestate has no `add_extra` there), nothing in dice-only mode (where core ignores extras).
-//! - `extra_for` is pure; the app's one call site hands its answer to `add_extra`.
+//! - `extra_for` is pure; the app's `key` hands its answer to `add_extra`. The sensors switched on in
+//!   Settings (M8) go to `add_extra` from `App::read_block` alone, in the same stage and mode.
 
 use keepcrypt_core::{ExtraSource, Mode};
 

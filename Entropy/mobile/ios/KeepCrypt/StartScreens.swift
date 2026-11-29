@@ -150,9 +150,14 @@ struct LengthScreen: View {
 
 /// Device entropy, Mixed mode only (docs/mobile-apps.md, step 6): the default mode's one sentence;
 /// touches and the phone's motion go into the pool while it shows, with no credit (the model's touched
-/// and its motion source), and Continue makes the commitment, which reads the phone's random source.
+/// and its motion source), and Continue makes the commitment, which reads the phone's random source. The
+/// camera's and the microphone's switches (docs/mobile-apps.md, "The camera and microphone extras") are off
+/// on every entry, each with a line that says what it does or why it is off.
 struct DeviceEntropyScreen: View {
+    let state: UiState
     let testRegistry: Bool
+    let onCamera: () -> Void
+    let onMicrophone: () -> Void
     let onContinue: () -> Void
 
     var body: some View {
@@ -160,9 +165,31 @@ struct DeviceEntropyScreen: View {
             Heading(Screen.deviceEntropy.title)
             KitText(StartTexts.safeIfEither, id: "device_entropy_sentence")
             KitText(StartTexts.deviceEntropyNote, style: .small)
+            Gap(8)
+            KitText(StartTexts.extrasNote, style: .small)
+            ExtraRow(
+                label: StartTexts.cameraLabel, id: "extra_camera", shown: state.camera, line: cameraLine(state.camera),
+                action: onCamera)
+            ExtraRow(
+                label: StartTexts.microphoneLabel, id: "extra_microphone", shown: state.microphone,
+                line: microphoneLine(state.microphone), action: onMicrophone)
         } actions: {
             KitButton(StartTexts.continueButton, id: "continue", action: onContinue)
         }
+    }
+}
+
+/// One extra's switch and the line under it, which is spoken as it changes; disabled once it is mixed in.
+private struct ExtraRow: View {
+    let label: String
+    let id: String
+    let shown: ExtraSwitch
+    let line: String
+    let action: () -> Void
+
+    var body: some View {
+        KitSwitch(label, id: id, on: shown == .on || shown == .mixed, enabled: shown != .mixed, action: action)
+        KitText(line, style: shown == .refused || shown == .missing ? .warning : .small, id: id + "_line")
     }
 }
 

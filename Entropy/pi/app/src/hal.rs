@@ -39,6 +39,10 @@ pub enum HalError {
     Buttons,
     /// `/dev/hwrng` did not give a whole block.
     HwRng,
+    /// The motion sensor, switched on in Settings, did not give its samples (M8).
+    Motion,
+    /// The microphone, switched on in Settings, did not give its samples (M8).
+    Microphone,
     /// The firmware's memory could not be locked, before any secret exists (Q39 (e)).
     MemoryLock,
     /// The root filesystem could not be read for its hash prefix (Q39 (g)).
@@ -81,6 +85,8 @@ impl HalError {
             HalError::Display => "display fault",
             HalError::Buttons => "button fault",
             HalError::HwRng => "hwrng read fault",
+            HalError::Motion => "motion sensor fault",
+            HalError::Microphone => "microphone fault",
             HalError::MemoryLock => "memory could not be locked",
             HalError::RootFs => "the root filesystem could not be read",
             HalError::Stopped => "the firmware stopped unexpectedly",
@@ -101,13 +107,16 @@ impl HalError {
     }
 
     /// True when the fault halts the device until a power cycle (Q25: every display, button or
-    /// hwrng fault; Q35 and Q39 (e), (g): stop mode, and a memory lock or root filesystem fault at
+    /// hwrng fault; M8: a sensor switched on that fails, so that the device never carries on
+    /// without it; Q35 and Q39 (e), (g): stop mode, and a memory lock or root filesystem fault at
     /// start-up); false for a USB fault, which returns to its own screen.
     pub const fn halts(self) -> bool {
         match self {
             HalError::Display
             | HalError::Buttons
             | HalError::HwRng
+            | HalError::Motion
+            | HalError::Microphone
             | HalError::MemoryLock
             | HalError::RootFs
             | HalError::Stopped => true,
@@ -243,6 +252,21 @@ pub trait HwRng {
     fn read_block(&mut self, block: &mut [u8; 64]) -> Result<(), HalError>;
 }
 
+/// Bytes in one motion block: eight 14-byte samples.
+pub const MOTION_BLOCK: usize = 112;
+/// Bytes in one microphone block: eight 2-byte samples.
+pub const MICROPHONE_BLOCK: usize = 16;
+
+/// The uncredited sensors (M8; docs/diy-hardware.md). The app asks only for one that is switched
+/// on in Settings, and only in step 4. An implementation starts a part at its first read; it gives
+/// the part's raw bytes, whole, or an error: never a default and never a shorter block.
+pub trait Sensors {
+    /// Fills `block` with the motion sensor's next samples, or `HalError::Motion`.
+    fn read_motion(&mut self, block: &mut [u8; MOTION_BLOCK]) -> Result<(), HalError>;
+    /// Fills `block` with the microphone's next samples, or `HalError::Microphone`.
+    fn read_microphone(&mut self, block: &mut [u8; MICROPHONE_BLOCK]) -> Result<(), HalError>;
+}
+
 /// The USB stick: backup export, backup checks and snapshot import. Each call mounts and unmounts
 /// the stick itself; nothing stays mounted between calls.
 ///
@@ -281,7 +305,7 @@ pub trait Usb {
 }
 
 /// Everything the app needs of the hardware.
-pub trait Hal: Display + Buttons + Clock + HwRng + Usb {
+pub trait Hal: Display + Buttons + Clock + HwRng + Sensors + Usb {
     fn build_info(&self) -> BuildInfo;
 }
 
@@ -332,6 +356,8 @@ mod tests {
                 HalError::Display => "display fault",
                 HalError::Buttons => "button fault",
                 HalError::HwRng => "hwrng read fault",
+                HalError::Motion => "motion sensor fault",
+                HalError::Microphone => "microphone fault",
                 HalError::MemoryLock => "memory could not be locked",
                 HalError::RootFs => "the root filesystem could not be read",
                 HalError::Stopped => "the firmware stopped unexpectedly",
@@ -363,6 +389,8 @@ mod tests {
                 HalError::Display,
                 HalError::Buttons,
                 HalError::HwRng,
+                HalError::Motion,
+                HalError::Microphone,
                 HalError::MemoryLock,
                 HalError::RootFs,
                 HalError::Stopped,

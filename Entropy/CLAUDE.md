@@ -72,7 +72,8 @@ pass. If one seems to block you, ask the owner.
    `.kcr` registry snapshots. Device and kernel interfaces are not files in this sense: the Pi
    firmware also reads `/dev/hwrng`, its root partition (for the boot hash) and fixed entries and
    patterns under `/proc` and `/sys` (the board and USB sticks), drives its GPIO and SPI device
-   nodes, and mounts only the USB stick, at `/mnt/usb`. pi-firmware.md's Process rules list every
+   nodes and, only once a phase-2 sensor is switched on, the I2C node `/dev/i2c-1`, and mounts only
+   the USB stick, at `/mnt/usb`. pi-firmware.md's Process rules list every
    path, and a grep gate holds the firmware to that list. Files the operating system keeps about
    an app (compiled code, runtime profiles, package records) are not files the app writes; the
    app's own storage stays empty, which an emulator test proves after every full ceremony.
