@@ -60,7 +60,7 @@ const SESSION_BYTES: usize = 1_536;
 const QUOTA_SECONDS: u64 = 3;
 /// Long enough for usb-insert to look for the stick once more (every 100 ms).
 const STICK_SECONDS: u64 = 1;
-/// The registry origin of the QR URLs until M9.
+/// The registry's address, in the QR URLs.
 const ORIGIN: &str = "https://nocash.org/keepcryptdb";
 /// The BIP39 passphrase `dice_24_code` types: letters of both cases, a digit and a sign, on all
 /// three pages of the ASCII grid.
@@ -1899,7 +1899,7 @@ fn wipes_clear_the_stage() -> Scenario {
 /// registered.
 fn check_backup(config: Config) -> Scenario {
     let key_state = match config {
-        Config::Release => "Registry key: none pinned in this build",
+        Config::Release => "Registry key: the production key",
         Config::Registry => "Registry key: the TEST key",
     };
     let (abandon, abandon_passphrase) = age_file("abandon-12");

@@ -51,7 +51,7 @@ import com.keepcrypt.entropy.screens.COLLISION_FOUND
 import com.keepcrypt.entropy.screens.PASSPHRASE_WORDS
 import com.keepcrypt.entropy.screens.PASSPHRASE_WALLET
 import com.keepcrypt.entropy.screens.SCAN_MISSING
-import com.keepcrypt.entropy.screens.SCAN_NO_REGISTRY_KEY
+import com.keepcrypt.entropy.screens.SCAN_NOT_ACCEPTED
 import com.keepcrypt.entropy.screens.SKIPPED
 import com.keepcrypt.entropy.screens.Screen
 import com.keepcrypt.entropy.screens.fingerprintHex
@@ -214,8 +214,8 @@ class JourneyTest {
      * sentence and three touches on it, the commitment's C read from the screen, 50 tapped rolls of
      * dice-50-words12's faces, Check now's seal card and check QR; the check QR's Scan go-ahead QR with
      * CAMERA granted, where the emulator has no camera, and a scanned go-ahead QR (kcr.json's
-     * clear-empty-bucket, fed to onGoAheadText as the scanner would, M5-72 (a)) refused, since the shipping
-     * app trusts no registry key, the check and its nonce kept; Back, and the code a checker builds from the
+     * clear-empty-bucket, fed to onGoAheadText as the scanner would, M5-72 (a)) refused, since the key
+     * the shipping app pins did not sign it, the check and its nonce kept; Back, and the code a checker builds from the
      * drawn check QR tapped on the pad: the check passed; the words (no vector's, read in-process) and the
      * read-back of all 12 by touches; the summary; the watch-only offer with a BIP39 passphrase (watchonly.json's
      * TREZOR) touched on the ASCII pad, its wallet's summary another fingerprint, its account and descriptor
@@ -246,9 +246,9 @@ class JourneyTest {
             awaitText("scan_line", SCAN_MISSING)
             onMain { activity.model.onGoAheadText(Checker.CLEAR_EMPTY_BUCKET_UR.uppercase()) }
             await("the scanned go-ahead QR refused", START_SECONDS) {
-                onMain { activity.model.state.value.let { it.screen == Screen.Scan && it.scanRefusal == Refusal.NoRegistryKey } }
+                onMain { activity.model.state.value.let { it.screen == Screen.Scan && it.scanRefusal == Refusal.BadSignature } }
             }
-            awaitText("scan_line", SCAN_NO_REGISTRY_KEY)
+            awaitText("scan_line", SCAN_NOT_ACCEPTED)
             assertEquals(
                 "the refused scan changed the check request",
                 drawn,
@@ -300,7 +300,7 @@ class JourneyTest {
             pass(
                 "the mixed 12-word journey through the UI alone: Device entropy's sentence and touches, C from the screen, " +
                     "50 rolls tapped ($rollTime), the seal card and check QR; Scan go-ahead QR with no camera, a scanned " +
-                    "go-ahead QR refused (no registry key) with the same check QR; the drawn check QR's code tapped: the " +
+                    "go-ahead QR refused (bad signature) with the same check QR; the drawn check QR's code tapped: the " +
                     "check passed; the gate, 12 inserts by Next, 12 read back by touches ($readback); the summary; the " +
                     "watch-only export with a BIP39 passphrase touched on the ASCII pad (another fingerprint, its account " +
                     "and descriptor QRs core's); the registration QR, core's; D behind its gate, committing to C; the " +

@@ -319,7 +319,7 @@ func codeShown(_ code: PadEntry) -> String {
 }
 
 /// Core's text for a refusal of a snapshot (core/src/error.rs's Display, as Android's snapshotRefusalText
-/// gives it), or the phone's own line for a build with no registry key; nil for any other refusal.
+/// gives it), or the phone's own line for a build with no usable registry key; nil for any other refusal.
 func snapshotRefusalText(_ refusal: Refusal) -> String? {
     let rejected = CheckTexts.snapshotRejected
     switch refusal {
@@ -694,5 +694,5 @@ func securityText() -> String {
 func flavourText(_ testRegistry: Bool) -> String {
     testRegistry
         ? "This build: the TEST REGISTRY app, built only in CI and never released. Registry key: the test key."
-        : "This build: the shipping app. Registry key: none pinned in this build yet."
+        : "This build: the shipping app. Registry key: the production key."
 }

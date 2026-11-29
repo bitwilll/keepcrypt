@@ -25,7 +25,7 @@ final class CeremonyExportsTests: XCTestCase {
         assertSlotEmptied()
     }
 
-    /// The registry's origin in every QR's text until M9 (core's seal module; Android's Checker.ORIGIN).
+    /// The registry's address in every QR's text (core's seal module; Android's Checker.ORIGIN).
     private let origin = "https://nocash.org/keepcryptdb"
 
     /// vectors/kcr.json's 12-word dice-only gate seed the exports are made from.

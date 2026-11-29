@@ -591,7 +591,7 @@ pub fn model<'a>(held: &'a Held, view: &'a View) -> Result<Screen<'a>, Stop> {
             let key = if held.banners.test_registry {
                 "Registry key: the TEST key"
             } else {
-                "Registry key: none pinned in this build"
+                "Registry key: the production key"
             };
             page("About")
                 .text("KeepCrypt-Entropy")

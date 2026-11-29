@@ -26,7 +26,7 @@ use keepcrypt_core::{
 use sha2::{Digest, Sha256};
 
 /// vectors/kcr.json, snapshots, "empty": the empty snapshot signed by the test registry key (122
-/// bytes: the 58-byte header and its signature). Public test bytes: a release build pins no key
+/// bytes: the 58-byte header and its signature). Public test bytes: a release build's key did not sign it
 /// and refuses them for their signature; a `test-registry` build verifies them.
 const EMPTY_SNAPSHOT_HEX: &str = concat!(
     "4b43523100010000000000000001013525cd0000000000000000b73ca0379e73400458ebe358b6aeec7a39baa7ddd8e1",

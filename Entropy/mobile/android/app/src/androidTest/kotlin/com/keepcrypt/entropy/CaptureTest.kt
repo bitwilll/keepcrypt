@@ -147,8 +147,8 @@ class CaptureTest {
      * call), and the re-check QR; then the checked backup's words past their gate (checkedWords), paged to
      * their last insert, whose Done returns to the result, and its Done Home; Load registry snapshot's
      * result once core has judged vectors/kcr.json's with-dice-50, handed to the model as the picker would
-     * (the real long call: loaded in the test-registry APK, refused in the shipping APK, which trusts no
-     * registry key; the picker is SnapshotDrillTest's and CheckTest's); and About, from which "Working..."
+     * (the real long call: loaded in the test-registry APK, refused in the shipping APK, whose key
+     * did not sign it; the picker is SnapshotDrillTest's and CheckTest's); and About, from which "Working..."
      * is held. The scan screen asks for
      * the camera as it opens, and the
      * walk is the first of this APK's tests to open it: dumpsys package shows CAMERA requested and not

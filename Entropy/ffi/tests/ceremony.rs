@@ -1837,7 +1837,7 @@ fn ffi_dispatch_status_ops() {
     }
 }
 
-/// The registry's origin in every QR's text until M9 (core's seal module).
+/// The registry's address in every QR's text (core's seal module).
 const ORIGIN: &str = "https://nocash.org/keepcryptdb";
 
 /// The go-ahead result of a typed code that reveals (wire.rs): clear, with no registry header.

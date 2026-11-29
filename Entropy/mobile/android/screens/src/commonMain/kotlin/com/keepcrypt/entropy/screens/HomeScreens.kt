@@ -8,10 +8,10 @@ import com.keepcrypt.entropy.ffi.RegistryHeader
 // Home's Load registry snapshot and About (tasks/todo.md, M5 groups 15 and 18; lead decision M5-48;
 // docs/mobile-apps.md, step 4 and "Reading a snapshot"; the Pi's wording, pi/app's screens/usb.rs and
 // screens.rs, wherever those say nothing else): the result of a snapshot's load, the snapshot's number,
-// date, count and any freshness warning, or why core refused it (the shipping APK trusts no registry key
-// yet), and About, the version, this build's flavour and the source address as plain text. Both are
-// Public, and each hands its presses to the ceremony model, which ignores a press its screen no longer
-// shows.
+// date, count and any freshness warning, or why core refused it (a file that does not verify against
+// this build's registry key), and About, the version, this build's flavour and the source address as
+// plain text. Both are Public, and each hands its presses to the ceremony model, which ignores a press
+// its screen no longer shows.
 
 /** The app's version, the workspace's (scripts/check-version.sh); a development build until 1.0.0 (Q101). */
 const val APP_VERSION = "0.1.0"
@@ -31,7 +31,7 @@ const val SNAPSHOT_LOADED_NOTE = "Check now runs the check against it on its own
 /** Core's text before a snapshot error's (core/src/error.rs, CoreError::Snapshot's Display). */
 const val SNAPSHOT_REJECTED = "registry snapshot or proof rejected: "
 
-/** A build that pins no registry key (the shipping APK until M9), as the scan screen says it (Q60). */
+/** A build with no usable registry key (a bad pin: every build pins one), as the scan screen says it (Q60). */
 const val SNAPSHOT_NO_REGISTRY_KEY = "This build trusts no registry key yet, so it cannot load a registry snapshot."
 
 /** Home's snapshot line (the Pi's): the one loaded, by number and date, or that none is. */
@@ -44,7 +44,7 @@ fun homeSnapshotLine(loaded: RegistryHeader?): String = if (loaded == null) {
 /**
  * Core's text for a refusal of a snapshot (core/src/error.rs's Display, verbatim, as the Pi's
  * snapshot-failed shows it; HomeScreensTest pins each against core's source), or the phone's own line
- * for a build with no registry key; null for any other refusal, which loadSnapshot never gives.
+ * for a build with no usable registry key; null for any other refusal, which loadSnapshot never gives.
  */
 fun snapshotRefusalText(refusal: Refusal): String? = when (refusal) {
     Refusal.NoRegistryKey -> SNAPSHOT_NO_REGISTRY_KEY
@@ -72,14 +72,14 @@ fun isSnapshotRefusal(refusal: Refusal): Boolean = refusal == Refusal.NoRegistry
 fun flavourText(testRegistry: Boolean): String = if (testRegistry) {
     "This build: the TEST REGISTRY app, built only in CI and never released. Registry key: the test key."
 } else {
-    "This build: the shipping app. Registry key: none pinned in this build yet."
+    "This build: the shipping app. Registry key: the production key."
 }
 
 /**
  * Load registry snapshot's result (docs/mobile-apps.md, "Reading a snapshot"; the Pi's snapshot-loaded
  * and snapshot-failed), a Public screen: the snapshot loaded, with its number, date and count and any
- * Stale or Future warning, or that it was not loaded and why (core's text, or that this build trusts no
- * registry key yet); Done (and the system Back) returns Home.
+ * Stale or Future warning, or that it was not loaded and why (core's text, or that this build has no
+ * usable registry key); Done (and the system Back) returns Home.
  */
 @Composable
 fun SnapshotResult(state: UiState, testRegistry: Boolean, onDone: () -> Unit) {

@@ -86,11 +86,11 @@ const val SCAN_MISSING = "This phone has no camera the app can use. Type the go-
 const val SCAN_FAILED = "The camera stopped working. Go back and scan again, or type the go-ahead code: the check " +
     "stays open."
 
-/** The scan screen after core refused the scanned text: no go-ahead QR, or another seal's. */
+/** The scan screen after core refused the scanned text: no go-ahead QR, not signed by the pinned key, or another seal's. */
 const val SCAN_NOT_ACCEPTED = "That QR code is not the go-ahead for this seal. Go back and scan the go-ahead QR your " +
     "checker shows, or type its code: the check stays open."
 
-/** The scan screen in a build that pins no registry key (the shipping APK until M9), which can check no proof. */
+/** The scan screen in a build with no usable registry key (a bad pin: every build pins one), which can check no proof. */
 const val SCAN_NO_REGISTRY_KEY = "This build trusts no registry key yet, so it cannot check a go-ahead QR. Type the " +
     "go-ahead code instead: the check stays open."
 
