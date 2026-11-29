@@ -21500,6 +21500,16 @@ proven unable to reduce output entropy. Depends on M4.
   change. Both now compare the labels inside the pager's bounds alone, and print both sides. Still open; no retry is
   added (not reproduced on kc36). Local (kc36): RecordingTest OK 3 of 3 with the change, the pager turned each time.
 
+- CI at 37cbedad (2026-11-29): Pi image 46208288843 green (a = b with the I2C kernel), iPhone 46208288845 and CI
+  46208288841 green; Android 46208288839 failed in API 36's RecordingTest alone, as 46202392637 at e24f67d7.
+- M7-18's open item, the Quick Settings pager, SOLVED: with the pager's own labels compared, both runs say the page
+  never turned ("nor in 10 s more"). Reproduced on kc36 with busy loops in the guest (idle 12 of 12 turned; 16 loops 5 of
+  14). Screenshots from outside show the page dragged and then back on page one. Cause: the swipe's 14 twentieths of the
+  pager are 459 px of 720, at the pager's six-tenths line after the touch slop, so only the swipe's speed turned the
+  page, and a busy emulator loses it. Now a drag of single motion events over 18 twentieths, held a second before its
+  release, up to 8 times, the tile itself the check. A failure to stop the recorder no longer hides the first failure.
+  Proof (kc36): idle 3 of 3 and with 8 busy loops 3 of 3 (with the 14-twentieths drag: 0 of 3), one drag each, 12 of 12.
+
 ### Needed from the owner before each stage (Stage A needs nothing)
 1. Approval of this plan and of M7's gate (merge of PR bitwilll/keepcrypt#12).
 2. Hardware for B to D: an Infinite Noise TRNG and a USB hub, the Pi camera, an I2S microphone, an I2C IMU; which

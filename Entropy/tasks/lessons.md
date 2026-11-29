@@ -210,3 +210,13 @@ scripts that read the changed one (grep for its name and its markers) and run th
   the state before.
 - **Rule:** a wait or a diagnostic compares the one element it is about, leaves out everything that changes on its own
   (clock, battery, counters), and prints both sides of the comparison.
+
+## 2026-11-29: two gestures compared that differed in two ways
+
+- **Mistake:** looking for a swipe that survives a busy emulator, I compared a 300 ms swipe with a stepped drag that was
+  also longer (516 px against the test's 459), credited the stepping, and put stepped events over the short distance
+  into the test: 0 of 3.
+- **Root cause:** the trial did not use the test's own coordinates, so the variable that mattered (the distance, against
+  the pager's six-tenths line) changed without my noticing.
+- **Rule:** a trial that stands in for a test uses that test's own numbers and changes one thing at a time; the fix is then
+  proved in the test itself, under the load that broke it, before it is pushed.
