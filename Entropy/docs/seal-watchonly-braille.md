@@ -176,7 +176,7 @@ Registration is opt-in and happens once, after the words are safely written down
 | Registry lies or hides entries | Append-only public log with signed tree heads and public mirrors; signed snapshots; anyone can recompute counts | A lie is detectable by anyone comparing mirrors |
 | Dishonest firmware hides seed data in the seal code | The offline verifier recomputes the code from the words; verification runs compare it; registration stays optional | Users who skip verification must trust the firmware, as with any device |
 | Attacker uses tags as a weak-seed oracle | Gives no more than watching addresses derived from a weak seed space | Earlier warning to the attacker of an unfunded weak wallet; the registry warns the owner too |
-| Linking users to registrations | No IP logs, no accounts, first-seen dates rounded to the day; Tor Browser recommended for registration | Network-level observers outside the registry |
+| Linking users to registrations | No IP logs on the registry's own server, no accounts, first-seen dates rounded to the day; Tor Browser recommended for registration | Network-level observers outside the registry |
 | Fake go-ahead | The go-ahead code is bound to this seal and a fresh nonce, so it cannot be guessed (1 in 2^40) or replayed from another check; the go-ahead QR and a loaded snapshot are verified on the device against the pinned key | A modified checking page could issue a code for a registered seal; use the go-ahead QR or a loaded snapshot when that matters |
 
 ## Registry service spec
@@ -192,6 +192,7 @@ The registry is a small open-source web service plus a static checking page. It 
 | `POST /v1/register` | Body: seal code and proof-of-work nonce. Rejects non-canonical codes; computes T; increments count; appends a log entry; returns the new count |
 | Abuse control | Proof of work tuned to about 2 seconds in a browser, plus a global rate cap; no per-IP limits because IPs are not kept |
 | `GET /v1/snapshot/latest` | The daily signed `.kcr` snapshot, also published to mirrors |
+| Static host | nocash.org/keepcryptdb serves the checking page, the offline checker and the signed files from a hosting company (Vercel), which handles visitors' addresses and keeps request logs; the site says so. Checks there download the whole signed snapshot, so nothing of a seal is sent to it. The "never stored" row is the registry's own server, the only part that receives a seal code |
 | Transparency | Append-only Merkle log of (T, day) entries with signed tree heads (for example the C2SP tlog-tiles layout); counts are recomputable from the log |
 | Signing key | Ed25519 key kept offline, pinned in the apps; rotation by a statement signed with the old key |
 | Checking page | Reads `#t=`, `#n=` or `#c=` from the URL fragment only; verifies the signed header and bucket proof in the browser; draws the seal image from T; shows the go-ahead code and go-ahead QR only for a verified no-match; never shows an input box for seed words, and says so |

@@ -21598,6 +21598,104 @@ Owed from earlier gates and unchanged: M7's auditor, third-party rebuild, minisi
 4. Where the lab data lives if it is too large for git.
 5. Whether E (phone camera and microphone extras) stays in M8 or waits: it adds two permissions to each app.
 
+
+## M9: Seal registry
+
+Gate (docs/build-plan.md): a duplicated test seed is stopped by a loaded snapshot, the website and the offline checker
+app on every platform; go-ahead codes and QRs reveal words only for clear seals; a collision report raises the count;
+schema and proxy config hold no IPs or codes. Owner, 2026-11-29: "merge, and start m9 do not ask furhter, do it and make
+it done": M8's merge once its head is green, and M9's plan approved as below. M9's own gate and merge still stop.
+Branch m9-registry. Formats: registry/README.md.
+
+- [x] R1 registry/core: code to T, buckets, KCR1 and KCP1 building byte for byte as vectors/kcr.json (every valid
+      snapshot and proof rebuilt; every negative still refused by keepcrypt-core), log hashing, proof of work.
+- [x] R2 registry/server: API, SQLite (schema test: no IP, user-agent, cookie or code column), replay rule, rate cap,
+      export and install, tiles; deploy config with access logs off and its test.
+- [x] R3 registry/signer: offline sign, refuse any mismatch or going back, rotation.
+- [x] R4 registry/web: checking page and offline checker app; Ed25519 and SHA-256 by WebCrypto alone; strict CSP and SRI;
+      go-ahead code and QR only for a verified no-match; no input box; vectors/kcr.json run against the page's code.
+- [x] R5 CI: a registry workflow (fmt, clippy, test, deny, audit, vet, page tests), gate rules for registry/, two builds
+      of the server equal.
+- [ ] R6 (part done, below) Duplicate-seed drill end to end against the local test registry: snapshot, website and offline checker, for the
+      Pi (simulator), Android and iPhone builds with the test key; a collision report raises the count.
+- [x] R7 docs, the user guide, the operator's guide. docs/registry-operator.md; the spec and
+      registry/README.md say "no IP logs" of the registry's own server and not of the site's host; the user guide names
+      nocash.org/keepcryptdb and that this release pins no key.
+- The owner's words (2026-11-29): the database "can be shared with offline copy as well" (the signed `.kcr` and the log);
+  "registry's web address. : nocash.org/keepcryptdb, host this in vercel : nocash project. build nocash.org website if
+  needed and under the directory path"; "add /nocash folder in github for registry in current git repository"; "also in
+  future, give option in app to change registry website or link"; and how to make the production signing key.
+- [x] R8 `nocash/` at the repository's root: a small nocash.org site and, under /keepcryptdb, the checking page, the latest
+      signed snapshot, the checkpoint and the tiles. Static only.
+- [x] R9 REGISTRY_ORIGIN = https://nocash.org/keepcryptdb in core, verify.py, the vectors, the apps' tests and the docs; the
+      page works under that path.
+- [ ] R10 (future, the owner's word; not M9) a setting in the apps for another registry address. The pinned key does not
+      change with it, so another address can only answer with data that key signed, but QR links then lead elsewhere:
+      it needs a design and the owner's approval.
+OPEN, Vercel and the spec: Vercel has no lasting disk (the axum and SQLite server cannot run there), limits the number of
+files (2^20 proof files cannot be there), and keeps request logs with client addresses that cannot be turned off, while
+the spec and the gate say no IP logs. So: static files there, checks answered from the downloaded snapshot (nothing of a
+seal, not even its prefix, is sent), and registration, the one request that carries a code, on a host of the owner's
+running registry/deploy. The spec's "no IP logs" line is then true of registration and not of downloads: the docs must say
+so; the owner's decision is asked for before anything is public.
+The owner's answer (2026-11-29), to "is it OK that the site says the hosting company handles visitors' IP addresses":
+"no do not handle visitor's ip". Vercel, like any host, receives every visitor's address and keeps request logs of its
+own, which no setting of ours turns off, and a page there may not say otherwise. So nothing is published there:
+nocash/vercel.json has git.deploymentEnabled false (a test holds it), so a merge to main deploys nothing. The way that
+keeps the owner's word is a server of the owner's with registry/deploy (no access log, no error log, no forwarded
+header), which also makes registration possible; a server still receives an address to answer it, and keeps none.
+Then, told of both choices and of what Vercel sees (2026-11-29): "yes take nocash.org in vercel. not own server now, user
+vercel". So Vercel, checking only; the site keeps its sentence that the host handles addresses and keeps request logs;
+registration stays closed; pushes to branches other than main build nothing (ignoreCommand, tested).
+Vercel as it stands (the owner's earlier words): project nocash linked to bitwilll/keepcrypt, Root Directory nocash,
+Node 24, nocash.org added; its one deployment is bitwilll/nocash's initial commit (LICENSE, README).
+- The production key (2026-11-29): not yet. Two public halves came from the owner, 0d39eab2... and 7c2b483d...; both were
+  made on an online Mac (the owner: "yes made on. mac"), so neither is used: the spec keeps the key offline, and a copied key
+  would sign lists every user's app trusts. The first was pinned in 4cc05efc, 4b3ab570 and 272e8abb, never pushed, and
+  reverted whole; the reverts of the reverts, with a new key's 32 bytes, pin the third. Until then a release build pins no
+  key and refuses every list and proof (NoRegistryKey), and the site carries no key and no list.
+- R6 (part): registry/drill/drill.mjs, "drill: 34 checks passed": the real server, signer and page modules and
+  keepcrypt-core's own sessions: a duplicate stopped by a loaded snapshot, the website (both ways of checking) and the offline
+  checker, the next ceremony at 99 rolls; a clear seed revealed by the snapshot, the code and the QR, online and from the
+  saved copy; another check's code and another seal's QR refused; the collision report gives 2; the stored data holds no
+  code, address or agent. In the registry workflow. The device there is core itself; the Pi app (gate.rs drill_12), Android
+  (SnapshotDrillTest) and iPhone drills run the same refusals from vectors/kcr.json's snapshots, which registry/core
+  rebuilds byte for byte (its vectors test), not from this server's file.
+- The first list, number 1, 2026-11-29, no entry, and its checkpoint: exported by kcr-server, given to the owner to sign
+  offline with OpenSSL (rehearsed with a throwaway key: the same bytes as kcr-signer's).
+- Not built: a command that writes the log's tiles to files for nocash.org. With registration closed the log has none;
+  it is owed when registration opens (docs/registry-operator.md, "Opening registration").
+Owed by the owner: a key made and kept on a computer never online, its public half, then the two signatures of the first
+list; a server, if registration is to open.
+
+### M9 gate report (draft; docs/build-plan.md, the M9 row)
+| Gate item | State |
+| --- | --- |
+| A duplicated test seed is stopped by a loaded snapshot, the website and the offline checker, on every platform | MET with the test key. registry/drill/drill.mjs, 34 checks: the real server, signer and page, with keepcrypt-core's own session as the device. Each platform refuses the same seed from the same vectors: Pi simulator (gate.rs drill_12), Android (SnapshotDrillTest, API 34 and 36), iPhone (its snapshot and journey tests). Not shown: a phone or Pi loading a file this server exported; a real Pi |
+| Go-ahead codes and QRs reveal words only for clear seals | MET: the drill's clear seeds, another check's code and another seal's QR refused; registry/web's tests give a code and a QR for a verified no-match alone |
+| A collision report raises the count | MET: the drill, 1 to 2, and the owner's re-check from the next list shows 2 |
+| Schema and proxy config hold no IPs or codes | MET: server/tests/registry/schema.rs and deploy.rs; the drill reads every stored byte for the code, an address and an agent |
+CI at 949c826e (the code of 1ed43143 but the drill, its workflow step and docs): registry 46256505963, Entropy CI 46256505930, Android 46256505921 and Pi
+image 46256506022 green; iPhone 46256505909 and the final head's runs: to be filled in.
+Not done, and not in the gate: no production key (none made offline yet), so a release build pins none and refuses every list
+and proof, and the site carries no list; the site is not published; registration is closed, and the log-tile export is
+owed when it opens. Spec against site: the host keeps request logs (the owner's choice, 2026-11-29).
+
+## M5b (part): Snake on both phones, and more Android screens
+
+The owner (2026-11-29): the apps lack Snake (Q61's M5b, never started, and left out of my list of what remained), the gyro
+and the microphone ("same for iphone app"); test phone: Galaxy S25 Ultra, "android 17, one ui 9" (API 37; CI runs 34 and 36);
+"make it compatible wiht othe randroid adn screens too". Branch m5b-games. Motion runs by itself on Device entropy;
+the microphone and camera are M8's, newer than the owner's APK.
+- [ ] S1 Snake on Android and iPhone, op GAME_RANDOM, the gate's rules for it.
+- [ ] S2 Android screens: every screen checked at a small phone, the S25 Ultra's size, a tall narrow phone, a foldable open and
+      closed, a tablet upright and on its side, each at font scale 1 and 2: no control off the screen or overlapped, the
+      bottom actions reachable, words whole. Fix what fails. On Android 16 and later a large screen ignores the portrait
+      lock (targetSdk 37), so the tablet on its side is a real case.
+- The oldest Android stays 14 (minSdk 34, the owner's Q84): below it the words cannot be marked data-sensitive, so any
+  app with accessibility access could read them. The owner (2026-11-29): "no, older android dont support".
+Not in this part: Tetris (phones and Pi), "Verify another device's ceremony".
+
 ## Review
 _Added after completion, with pasted proof for every ticked item._
 

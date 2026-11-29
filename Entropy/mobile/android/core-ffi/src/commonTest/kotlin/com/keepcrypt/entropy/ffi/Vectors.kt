@@ -22,7 +22,7 @@ internal const val VECTOR_DAY = 20260301
 internal const val M5_DAY = 20261017
 
 /** The registry's origin in every QR's text until M9 (core's seal module). */
-internal const val ORIGIN = "https://registry.invalid"
+internal const val ORIGIN = "https://nocash.org/keepcryptdb"
 
 /** A JSON value as vectorgen.py writes vectors/ (ASCII with \u escapes); objects keep their order. */
 internal sealed class Json {

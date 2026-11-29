@@ -20,7 +20,7 @@ import org.junit.Assert.assertEquals
  */
 internal object Checker {
     /** The registry's origin in every QR's text until M9 (core's seal module; QrRoundTripTest's). */
-    const val ORIGIN = "https://registry.invalid"
+    const val ORIGIN = "https://nocash.org/keepcryptdb"
 
     /** The check request's text: T as 64 and the nonce as 16 lower-case hex digits. */
     private val CHECK = Regex("^" + Regex.escape(ORIGIN) + "/check#t=([0-9a-f]{64})&n=([0-9a-f]{16})$")

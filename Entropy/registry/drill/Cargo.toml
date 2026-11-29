@@ -1,0 +1,17 @@
+# The duplicate-seed drill's device (drill.mjs): a test tool that never ships, as pi/sim is, so it alone in
+# registry/ may print; what it prints is public (counts and registry links of public vector seeds), never a word.
+[package]
+name = "kcr-drill"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# A dev-dependency, so no build but the example's holds core or the test registry key.
+[dev-dependencies]
+keepcrypt-core.workspace = true
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "forbid"

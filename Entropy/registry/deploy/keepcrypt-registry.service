@@ -1,0 +1,50 @@
+# The registry server. Set REGISTRY_KEY (the public key, 64 hex digits) with a drop-in:
+#   systemctl edit keepcrypt-registry.service   [Service]  Environment=REGISTRY_KEY=...
+# `systemctl reload` serves what was installed since.
+[Unit]
+Description=KeepCrypt registry
+Requires=keepcrypt-registry.socket
+After=keepcrypt-registry.socket
+
+[Service]
+ExecStart=/usr/local/bin/kcr-server serve --data /var/lib/keepcrypt-registry --key ${REGISTRY_KEY} --pages /usr/local/share/keepcrypt-registry/web --listen stdin
+ExecReload=/bin/kill -HUP $MAINPID
+StandardInput=socket
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+LimitNOFILE=16384
+# No network: the server has only the socket it is given, and the operator's commands have none.
+User=keepcrypt-registry
+DynamicUser=yes
+StateDirectory=keepcrypt-registry
+StateDirectoryMode=0700
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+LimitCORE=0
+StandardOutput=null
+# Only why a command or a start failed: one fixed word, nothing of any request.
+StandardError=journal

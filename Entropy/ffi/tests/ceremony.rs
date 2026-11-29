@@ -1035,7 +1035,7 @@ fn ffi_test_helpers_match_their_vectors() {
     assert_eq!(kcr().get("today").number(), u64::from(VECTOR_DAY));
     for case in kcr().get("seeds").list() {
         let url = format!(
-            "https://registry.invalid/check#t={}&n={}",
+            "https://nocash.org/keepcryptdb/check#t={}&n={}",
             case.get("seal_tag_hex").text(),
             case.get("nonce_hex").text()
         );
@@ -1823,7 +1823,7 @@ fn ffi_dispatch_status_ops() {
 }
 
 /// The registry's origin in every QR's text until M9 (core's seal module).
-const ORIGIN: &str = "https://registry.invalid";
+const ORIGIN: &str = "https://nocash.org/keepcryptdb";
 
 /// The go-ahead result of a typed code that reveals (wire.rs): clear, with no registry header.
 const CLEAR: [u8; 2] = [0, 0];
@@ -2114,7 +2114,7 @@ fn ffi_wire_helpers_match_their_vectors() {
     let code = vector.get("seal_code_hashed").text();
     for (url, measured) in [
         (format!("{ORIGIN}/check#t={tag}&n={nonce}"), (6, 'L')),
-        (format!("{ORIGIN}/register#c={code}"), (4, 'M')),
+        (format!("{ORIGIN}/register#c={code}"), (4, 'L')),
         (format!("{ORIGIN}/check#t={tag}"), (5, 'L')),
     ] {
         assert_eq!(version_and_level(&qr_matrix(&url)), measured, "{url}");
@@ -2209,7 +2209,7 @@ fn ffi_wire_dice_ceremony() {
             registration[..],
             qr_matrix(&format!("{ORIGIN}/register#c={code}"))[..]
         );
-        assert_eq!(version_and_level(&registration), (4, 'M'));
+        assert_eq!(version_and_level(&registration), (4, 'L'));
 
         let export = done(slot.watch_only(None));
         assert_eq!(
@@ -2360,7 +2360,7 @@ fn ffi_wire_registry() {
         "{ORIGIN}/register#c={}",
         seed("dice-50-words12", "seal_code_hashed")
     ));
-    assert_eq!(version_and_level(&report), (4, 'M'));
+    assert_eq!(version_and_level(&report), (4, 'L'));
     let slot = Slot::new();
     checking(&slot, "dice-50-words12");
     assert_eq!(slot.dispatch(wire::MATCH_FOUND, &[])[..], [wire::OK]);

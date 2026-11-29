@@ -462,7 +462,7 @@ mod tests {
         drawn_like(seal, |f, at| {
             seal::draw(f, at, &grid, "#0072B2", "5E0G7J6X").expect("draws");
         });
-        let payload = "https://registry.invalid/register#c=JXP3RDXYACJZ1NAX3RGQDJCJJN";
+        let payload = "https://nocash.org/keepcryptdb/register#c=JXP3RDXYACJZ1NAX3RGQDJCJJN";
         drawn_like(Item::Qr(payload.into()), |f, at| {
             qr::draw(f, at, payload, &mut QrBuffers::new()).expect("draws");
         });
