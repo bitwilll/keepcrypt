@@ -21701,6 +21701,14 @@ registry's supply-chain job failed on PR #16 (run 47137461660). Registry workspa
 macro parsing, the generated drop restructured, no new dependency); its SHA-256 is the lock file's.
 - [x] registry: deny, audit, vet, clippy, 58 tests and the drill's 34 checks pass (local).
 
+### Merged 2026-12-03: PR #16 (and #15)
+The owner: "push and merge everything". PR bitwilll/keepcrypt#16 at 327625af merged as cfc9bea0, carrying Snake (PR #15,
+merged by it), S2, the iPhone press fix, curve25519-dalek 5.1.0, pin-project-lite 0.2.19 and M9's final report. CI at
+327625af all green: registry, Entropy CI, Pi image, iPhone and Android (attempt 2; attempt 1 could not download the Kotlin
+Gradle plugin 2.4.20 from Maven in its first step, and the plugin was there when checked).
+Open: nocash.org's DNS zone (the owner enables Vercel DNS), an offline registry key, Tetris and "Verify another device's
+ceremony" (not started), a real Galaxy S25 Ultra run.
+
 ## M5b (part): Snake on both phones, and more Android screens
 
 The owner (2026-11-29): the apps lack Snake (Q61's M5b, never started, and left out of my list of what remained), the gyro
