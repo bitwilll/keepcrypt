@@ -236,7 +236,7 @@ version = "0.13.0"
 criteria = "safe-to-run"
 
 [[exemptions.pin-project-lite]]
-version = "0.2.17"
+version = "0.2.19"
 criteria = "safe-to-deploy"
 
 [[exemptions.poly1305]]

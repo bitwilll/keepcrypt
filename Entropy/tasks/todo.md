@@ -21694,6 +21694,13 @@ wrong result. Nothing here turns that backend on (no cfg, target feature or targ
   development one, no unsafe, file, network or environment use added. The new tables of 2^128 B were not recomputed.
 - [x] deny, audit and vet pass in both workspaces (local).
 
+### pin-project-lite 0.2.19 (2026-12-03)
+Every version before 0.2.19 was yanked (0.2.19's changelog: its macros accepted uses that break the drop guarantee); the
+registry's supply-chain job failed on PR #16 (run 47137461660). Registry workspace only (tokio, axum). 0.2.19 came out
+2026-12-02, inside the 14-day cool-off; asked, the owner: "yes". The whole src diff 0.2.17 to 0.2.19 was read (stricter
+macro parsing, the generated drop restructured, no new dependency); its SHA-256 is the lock file's.
+- [x] registry: deny, audit, vet, clippy, 58 tests and the drill's 34 checks pass (local).
+
 ## M5b (part): Snake on both phones, and more Android screens
 
 The owner (2026-11-29): the apps lack Snake (Q61's M5b, never started, and left out of my list of what remained), the gyro
