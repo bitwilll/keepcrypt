@@ -237,7 +237,7 @@ type Verdicts = [fn(&FaceVerdict) -> bool; 4];
 /// Every call but `discard`, `wipe_all` and `holds`, which every stage offers. A stage offers a
 /// call even where a precondition of the call's own (enough rolls, the read-back, the passphrase)
 /// makes it halt; `reveal_snapshot` needs a loaded snapshot, which no driven stage holds.
-fn calls() -> [Call; 37] {
+fn calls() -> [Call; 38] {
     use StageKind::{Checking, Collecting, Committed, Idle, Ready, Restart, Rolling, Sealed};
     [
         ("self_test", |s| got(s.self_test()), &[Idle]),
@@ -329,6 +329,13 @@ fn calls() -> [Call; 37] {
             &[Ready],
         ),
         ("end", |s| got(s.end()), &[Ready]),
+        (
+            "game_bytes",
+            |s| got(s.game_bytes()),
+            &[
+                Idle, Collecting, Committed, Rolling, Sealed, Checking, Ready, Restart,
+            ],
+        ),
     ]
 }
 
@@ -361,7 +368,7 @@ fn ffi_a_call_in_a_stage_that_does_not_offer_it_halts() {
             refused += 1;
         }
     }
-    // 37 calls in 8 stages, less the 38 pairs where a stage offers its call.
+    // 38 calls in 8 stages, less the 46 pairs where a stage offers its call.
     assert_eq!(refused, 258);
 }
 
@@ -408,6 +415,58 @@ fn ffi_queries_keep_their_stage() {
         "the same nonce after a refusal"
     );
     assert_eq!(slot.holds().stage, StageKind::Checking);
+}
+
+// The waiting game's bytes (M5b; rule 1): 32 from core's own OS read, two draws unlike, in every
+// stage, and what the slot holds is as it was; a Mixed session's progress too. A dice-only ceremony
+// with draws at every step makes its vector's seed.
+#[test]
+fn ffi_the_game_bytes_change_nothing_in_any_stage() {
+    for stage in [
+        StageKind::Idle,
+        StageKind::Collecting,
+        StageKind::Committed,
+        StageKind::Rolling,
+        StageKind::Sealed,
+        StageKind::Checking,
+        StageKind::Ready,
+        StageKind::Restart,
+    ] {
+        let slot = Slot::new();
+        drive(&slot, stage);
+        let before = slot.holds();
+        let first = wired(&slot, wire::GAME_RANDOM, &[]);
+        let second = wired(&slot, wire::GAME_RANDOM, &[]);
+        assert_eq!((first.len(), second.len()), (32, 32), "{stage:?}");
+        assert_ne!(first[..], second[..], "{stage:?}");
+        assert_eq!(slot.holds(), before, "{stage:?}");
+    }
+    let slot = Slot::new();
+    let draw = || assert_eq!(wired(&slot, wire::GAME_RANDOM, &[]).len(), 32);
+    done(slot.start(SeedLength::Words12, Mode::DiceOnly));
+    draw();
+    done(slot.commit());
+    draw();
+    done(slot.start_dice());
+    for face in rolls("dice-50-words12") {
+        draw();
+        done(slot.push_roll(face));
+    }
+    draw();
+    done(slot.finish());
+    assert_eq!(
+        done(slot.seal()).seal_id(),
+        seed("dice-50-words12", "seal_id")
+    );
+    let slot = Slot::new();
+    done(slot.start(SeedLength::Words12, Mode::Mixed));
+    let before = done(slot.device_progress());
+    for _ in 0..100 {
+        assert_eq!(wired(&slot, wire::GAME_RANDOM, &[]).len(), 32);
+    }
+    assert_eq!(done(slot.device_progress()), before);
+    done(slot.commit());
+    assert!(done(slot.commitment()).is_some());
 }
 
 /// "Check a backup" opened at home: backup.json's abandon-12-binary file (work factor 10), with its
@@ -2724,6 +2783,12 @@ fn ffi_wire_malformed_inputs_halt() {
         (|_| {}, wire::DISCARD, vec![], byte()),
         (|_| {}, wire::WIPE_ALL, vec![], byte()),
         (
+            |s| drive(s, StageKind::Collecting),
+            wire::GAME_RANDOM,
+            vec![],
+            byte(),
+        ),
+        (
             |_| {},
             wire::LOAD_SNAPSHOT,
             dated(VECTOR_DAY, &[]),
@@ -2754,7 +2819,7 @@ fn ffi_wire_malformed_inputs_halt() {
     }
     let mut covered: Vec<u32> = ops.iter().map(|&(_, op, _, _)| op).collect();
     covered.sort_unstable();
-    let mut every: Vec<u32> = (1..=38).filter(|&op| op != wire::VERIFY_BACKUP).collect();
+    let mut every: Vec<u32> = (1..=39).filter(|&op| op != wire::VERIFY_BACKUP).collect();
     if !registry_key_is_test() {
         every.retain(|&op| op != wire::REVEAL_SNAPSHOT);
     }
@@ -2784,7 +2849,7 @@ fn ffi_wire_malformed_inputs_halt() {
             );
         }
     }
-    for op in [0, 39, u32::MAX] {
+    for op in [0, 40, u32::MAX] {
         let slot = Slot::new();
         assert_eq!(slot.dispatch(op, &[])[..], HALTED_INTERNAL, "op {op}");
         assert_eq!(slot.holds(), HALTED, "op {op}");
@@ -3012,6 +3077,10 @@ fn ffi_wire_every_reply_fits_max_out() {
         (wire::OPEN_BACKUP, |_| {
             open_backup_input("abandon-12-binary")
         }),
+        (wire::GAME_RANDOM, |s| {
+            drive(s, StageKind::Collecting);
+            vec![]
+        }),
     ];
     if registry {
         cases.push((wire::REVEAL_SNAPSHOT, |s| {
@@ -3022,7 +3091,7 @@ fn ffi_wire_every_reply_fits_max_out() {
     let mut covered: Vec<u32> = cases.iter().map(|&(op, _)| op).collect();
     covered.sort_unstable();
     covered.dedup();
-    let mut every: Vec<u32> = (1..=38).collect();
+    let mut every: Vec<u32> = (1..=39).collect();
     if !registry {
         every.retain(|&op| op != wire::REVEAL_SNAPSHOT);
     }

@@ -418,6 +418,13 @@ object Core {
         return call(Wire.OPEN_BACKUP, input) { it.openedBackup() }
     }
 
+    /**
+     * 32 bytes for drawing the waiting game, from core's game_random: an OS read of its own, outside every
+     * session and pool, in any stage, which changes none. Its one caller is the games folder's SnakeGame (the
+     * gate's Shell rule).
+     */
+    fun gameRandom(): Reply<ByteArray> = call(Wire.GAME_RANDOM, EMPTY) { it.gameBytes() }
+
     /** value as one byte, when it lies in range; else the shell's bug, which halts. */
     private fun small(value: Int, range: IntRange): Byte {
         if (value !in range) halt()

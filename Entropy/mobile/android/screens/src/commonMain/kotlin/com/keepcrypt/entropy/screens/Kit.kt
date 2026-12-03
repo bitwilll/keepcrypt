@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 
 // The UI kit (tasks/todo.md, M5 group 15): the theme, the type scale and the components every screen
@@ -149,18 +151,38 @@ fun KitScreen(
         if (testRegistry) {
             TestRegistryStrip()
         }
-        Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 16.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(scroll).sideMargins().padding(vertical = 16.dp)) {
             content()
             if (scrolling) placed()
         }
         if (scroll.canScrollForward) {
             // In the text's colour, not KitType.small's grey, which is under 4.5:1 on the stop screen's red.
-            Box(Modifier.padding(horizontal = 24.dp)) { KitText(MORE_BELOW, KitType.small.copy(color = KitColors.text), tag = MORE_BELOW_TAG, live = true) }
+            Box(Modifier.sideMargins()) { KitText(MORE_BELOW, KitType.small.copy(color = KitColors.text), tag = MORE_BELOW_TAG, live = true) }
         }
         if (actions != null && !scrolling) {
-            Box(Modifier.padding(horizontal = 24.dp)) { placed() }
+            Box(Modifier.sideMargins()) { placed() }
         }
     }
+}
+
+/** The kit's side margin, at most. */
+private const val MARGIN_DP = 24f
+
+/** And at least: a 320 dp screen's, the narrowest an Android phone has. */
+private const val LEAST_MARGIN_DP = 4f
+
+/**
+ * A screen's side margin, in dp, for its width (S2): MARGIN_DP from 360 dp up, and less on a narrower one (a
+ * foldable's outer screen, a small phone) so that a row of NARROWEST_ROW_DP, which the pads' keys and the five
+ * braille faces need, is there from 320 dp up.
+ */
+internal fun sideMarginDp(width: Float): Float = ((width - NARROWEST_ROW_DP) / 2).coerceIn(LEAST_MARGIN_DP, MARGIN_DP)
+
+/** The side margins of the width it is given (sideMarginDp). */
+private fun Modifier.sideMargins(): Modifier = layout { measurable, constraints ->
+    val side = sideMarginDp(constraints.maxWidth.toDp().value).dp.roundToPx()
+    val placeable = measurable.measure(constraints.offset(horizontal = -2 * side))
+    layout(placeable.width + 2 * side, placeable.height) { placeable.placeRelative(side, 0) }
 }
 
 /** A screen's heading, marked as one for TalkBack's heading navigation. */

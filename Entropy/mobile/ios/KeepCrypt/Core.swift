@@ -334,6 +334,16 @@ final class Core: @unchecked Sendable {
         return call(.openBackup, &input) { $0.openedBackup() }
     }
 
+    /// Snake's new round (Games/Snake.swift), its food's bytes from the game call.
+    func newSnake() -> Reply<Snake> { Snake.round(gameRandom) }
+
+    /// Snake's round one move on, a new food's bytes from the game call.
+    func moveSnake(_ snake: Snake) -> Reply<Snake> { snake.moved(gameRandom) }
+
+    /// 32 bytes from core's game call, its own read of the phone's random source, which never touches the
+    /// pool (rule 1): for the game alone, so the one function that gives them is private here.
+    private func gameRandom() -> Reply<[UInt8]> { call(.gameRandom) { $0.gameBytes() } }
+
     private func status(_ op: Wire.Op) -> Reply<Void> {
         call(op) { $0.nothing() }
     }

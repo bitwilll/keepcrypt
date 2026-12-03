@@ -1,0 +1,1 @@
+fun go() { model.deviceEntropyDone() }

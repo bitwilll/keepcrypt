@@ -12,7 +12,7 @@ final class VoiceOverTests: XCTestCase {
     /// The bundled Kotlin sources, joined.
     private func kotlin() throws -> String {
         var joined = ""
-        for name in ["FirstLaunch", "StartScreens", "Screens", "HomeScreens", "Kit", "BackupScreens", "CheckScreens", "Drawing", "WordsScreens", "ExportScreens", "Pads"] {
+        for name in ["FirstLaunch", "StartScreens", "Screens", "HomeScreens", "Kit", "BackupScreens", "CheckScreens", "Drawing", "WordsScreens", "ExportScreens", "Pads", "SnakeScreen"] {
             let text = try XCTUnwrap(String(data: Vectors.resource(name, "kt"), encoding: .utf8), "\(name).kt")
             joined += text + "\n"
         }
@@ -34,6 +34,9 @@ final class VoiceOverTests: XCTestCase {
 
         XCTAssertEqual(spokenSemantics(.qrCode), SpokenSemantics(image: true, labelled: true))
         XCTAssertTrue(source.contains("contentDescription = kind.spoken\n            role = Role.Image"))
+
+        XCTAssertEqual(spokenSemantics(.gameBoard), spokenSemantics(.qrCode), "Snake's board: an image with a fixed name")
+        XCTAssertTrue(source.contains("role = Role.Image\n                contentDescription = SNAKE_BOARD"))
 
         XCTAssertEqual(spokenSemantics(.padKey), SpokenSemantics(button: true, labelled: true))
         XCTAssertTrue(source.contains("role = Role.Button\n            text = AnnotatedString(label)\n            isSensitiveData = true"), "a Protected key")

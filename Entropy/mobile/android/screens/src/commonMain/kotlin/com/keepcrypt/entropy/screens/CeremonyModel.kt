@@ -22,6 +22,9 @@ import com.keepcrypt.entropy.ffi.Summary
 import com.keepcrypt.entropy.ffi.WatchOnly
 import com.keepcrypt.entropy.ffi.WordPage
 import com.keepcrypt.entropy.ffi.Words
+import com.keepcrypt.entropy.screens.games.Snake
+import com.keepcrypt.entropy.screens.games.SnakeGame
+import com.keepcrypt.entropy.screens.games.SnakeHeading
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -189,6 +192,8 @@ data class UiState(
     /** Where Device entropy's two switched extras stand: Off on every screen entered (docs/mobile-apps.md, "The camera and microphone extras"). */
     val phoneCamera: ExtraState = ExtraState.Off,
     val phoneMicrophone: ExtraState = ExtraState.Off,
+    /** Snake's round, on its screen alone (public: nothing of the pool is in it). */
+    val snake: Snake? = null,
     /** Why the slot halted (a fixed code, the first halt's), on the stop screen alone, which names it in fixed text. */
     val halt: HaltReason? = null,
 ) {
@@ -515,10 +520,11 @@ class CeremonyModel(
      * The app's activity stopped, not for a configuration change (SecureActivity's report), and not for
      * a picker the app opened (the picker rule). During a long call and on a Protected screen the
      * session is discarded at once; on a Public screen the privacy cover goes up and the background time
-     * starts. A switched extra stops whatever else the stop is, and its switch shows off.
+     * starts. A switched extra stops whatever else the stop is, and its switch shows off; Snake closes too.
      */
     fun appLeft() {
         stopExtras()
+        closeSnake()
         if (stopped() || !foreground) return
         if (!timers.left()) return
         foreground = false
@@ -604,7 +610,7 @@ class CeremonyModel(
 
     /**
      * A touch anywhere, with the event's uptime in milliseconds (the screens' pointer handler): on
-     * Device entropy that time, and the clock's nanoseconds as it arrives, go into the pool with no
+     * Device entropy (Snake over it included) that time, and the clock's nanoseconds as it arrives, go into the pool with no
      * credit (docs/mobile-apps.md, "Touch and button timing"); anywhere else, nothing.
      */
     fun touched(uptimeMillis: Long) {
@@ -632,7 +638,7 @@ class CeremonyModel(
     /**
      * The system Back (the platform's), and the Back button of the scan screen, the code entry and each
      * one-way choice's confirm screen: back to the screen before only where nothing is lost, as the Pi's
-     * KEY1 and KEY2 (Length to Home, Home to Go offline, Go offline to First launch; Skip's confirm to
+     * KEY1 and KEY2 (Length to Home, Snake to Device entropy, Home to Go offline, Go offline to First launch; Skip's confirm to
      * the check prompt; the check QR to the seal card, and the scan screen, Match found's and Cannot
      * check's confirms and the code entry to the check QR, each with the same check and nonce and no core
      * call, the typed code wiped; on the words,
@@ -648,6 +654,10 @@ class CeremonyModel(
         when (current.screen) {
             Screen.Words, Screen.WordsOverview, Screen.BackupPassphrase, Screen.WatchDescriptorQr -> {
                 previousPage()
+                return
+            }
+            Screen.Snake -> {
+                leaveSnake()
                 return
             }
             else -> {}
@@ -762,6 +772,52 @@ class CeremonyModel(
             return
         }
         show(Screen.Commitment, commitment = hexGroups(commitment))
+    }
+
+    /**
+     * Device entropy's "Play while you wait" (docs/mobile-apps.md, step 6; M5b): Snake, over Device entropy,
+     * which goes on under it: its touches, motion, camera and microphone still reach the pool. The game's bytes
+     * are core's own game call's (SnakeGame), and an error from them halts, as any short call's. It closes by
+     * its Leave or Back, when the app is left, and with every change of screen (a round is on its screen alone).
+     */
+    fun playSnake() {
+        if (!pressOn(Screen.DeviceEntropy) || !collecting()) return
+        val reply = done { SnakeGame.round() } ?: return
+        enter(mutable.value.copy(screen = Screen.Snake, snake = reply.value))
+    }
+
+    /** Snake's Up, Down, Left or Right, or a swipe on its board: the next move's heading. */
+    fun steerSnake(heading: SnakeHeading) {
+        if (!pressOn(Screen.Snake)) return
+        val current = mutable.value
+        mutable.value = current.copy(snake = current.snake?.steered(heading))
+    }
+
+    /** Snake's "Play again", once its round has ended: a new one. */
+    fun playAgain() {
+        if (!pressOn(Screen.Snake) || mutable.value.snake?.over != true) return
+        val reply = done { SnakeGame.round() } ?: return
+        mutable.value = mutable.value.copy(snake = reply.value)
+    }
+
+    /** Snake's Leave: Device entropy, as it stands, the round gone. */
+    fun leaveSnake() {
+        if (pressOn(Screen.Snake)) closeSnake()
+    }
+
+    /** Snake's tick, its screen's: the round one move on while it shows uncovered. No input: the idle time runs on. */
+    fun gameTick() {
+        val current = mutable.value
+        val snake = current.snake
+        if (!collecting() || current.overlay != null || snake == null || snake.over) return
+        val reply = done { SnakeGame.moved(snake) } ?: return
+        mutable.value = current.copy(snake = reply.value)
+    }
+
+    /** Snake closes, if it is open: Device entropy, as it stands. */
+    private fun closeSnake() {
+        val current = mutable.value
+        if (current.screen == Screen.Snake) enter(current.copy(screen = Screen.DeviceEntropy, snake = null))
     }
 
     /**
@@ -1549,10 +1605,11 @@ class CeremonyModel(
      * kept Wiped and a loaded snapshot too, a long call running drops its result, the pads' entries, the
      * QR codes, word pages, verdicts, passphrase page, confirm choices, watch-only export and D on show,
      * the backup's file, Check a backup's file, entries and opened backup and Load registry snapshot's
-     * file are wiped, and the motion source, the switched extras and the offline monitor stop. A halted slot holds nothing
+     * file are wiped, Snake closes, and the motion source, the switched extras and the offline monitor stop. A halted slot holds nothing
      * already.
      */
     fun wipeAll() {
+        closeSnake()
         running?.discarded = true
         session = false
         snapshot = null
@@ -2076,7 +2133,7 @@ class CeremonyModel(
 
     /**
      * The next state, and what a screen holds while it shows: the motion source and the switched extras
-     * run only on Device entropy; the dice pad's pick is wiped when the dice screen leaves, the typed go-ahead code when
+     * run only on Device entropy and Snake over it; the dice pad's pick is wiped when the dice screen leaves, the typed go-ahead code when
      * the code entry does, the read-back's letters when its entry does, and the backup's letters when
      * its confirm or Check a backup's entry does, and the BIP39 passphrase when its entry does; a QR code,
      * word page, read-back verdicts, passphrase page, confirm choices, watch-only export or D the state
@@ -2113,7 +2170,7 @@ class CeremonyModel(
         }
         if (!isWorking(next.screen)) dropSnapshotFile()
         if (next.screen == before) return
-        if (before == Screen.DeviceEntropy) {
+        if (collects(before) && !collects(next.screen)) {
             motion.stop()
             stopExtras()
         }
@@ -2122,7 +2179,7 @@ class CeremonyModel(
         if (before == Screen.ReadbackEntry) readbackLetters.wipe()
         if (before == Screen.BackupConfirm || before == Screen.BackupCheckEntry) backupLetters.wipe()
         if (before == Screen.Bip39Entry) bip39Letters.wipe()
-        if (next.screen == Screen.DeviceEntropy) motion.start(this::motionSample)
+        if (collects(next.screen) && !collects(before)) motion.start(this::motionSample)
     }
 
     /** Wipes matrix unless next holds it. */
@@ -2185,8 +2242,8 @@ class CeremonyModel(
      * check QR to the seal card and from a confirm screen or the code entry to the screen that offered it,
      * from the BIP39 passphrase's entry to its question, in Check a backup from its entry Home and from its
      * re-check QR to its result, and from Load registry snapshot's result and About Home; null elsewhere
-     * (the words', the overview's, the backup passphrase's and the descriptor QR's page before is back's
-     * own).
+     * (the words', the overview's, the backup passphrase's and the descriptor QR's page before, and Snake's
+     * leaving, are back's own).
      */
     private fun backTo(screen: Screen): Screen? = when (screen) {
         Screen.GoOffline -> Screen.FirstLaunch
@@ -2198,7 +2255,7 @@ class CeremonyModel(
         Screen.Bip39Entry -> Screen.Bip39Ask
         Screen.BackupCheckEntry, Screen.Snapshot, Screen.About -> Screen.Home
         Screen.BackupRecheck -> Screen.BackupCheckResult
-        Screen.SelfTest, Screen.FirstLaunch, Screen.DeviceEntropy, Screen.Commitment, Screen.Dice, Screen.CheckPrompt,
+        Screen.SelfTest, Screen.FirstLaunch, Screen.DeviceEntropy, Screen.Snake, Screen.Commitment, Screen.Dice, Screen.CheckPrompt,
         Screen.SealCard, Screen.Collision, Screen.CollisionReport, Screen.CheckResult, Screen.Words, Screen.WordsOverview,
         Screen.DeviceSwap, Screen.ReadbackEntry, Screen.ReadbackMismatch, Screen.ReadbackDone, Screen.Wallet,
         Screen.BackupOffer, Screen.BackupPassphrase, Screen.BackupConfirm, Screen.BackupSave, Screen.BackupVerified,
@@ -2210,7 +2267,7 @@ class CeremonyModel(
     /** Whether screen needs airplane mode on and Wi-Fi off (Q57): every screen from Home on, Check a backup's, Load registry snapshot's and About too. */
     private fun needsOffline(screen: Screen): Boolean = when (screen) {
         Screen.SelfTest, Screen.FirstLaunch, Screen.GoOffline, Screen.Working, Screen.Stop -> false
-        Screen.Home, Screen.Length, Screen.DeviceEntropy, Screen.Commitment, Screen.Dice, Screen.CheckPrompt,
+        Screen.Home, Screen.Length, Screen.DeviceEntropy, Screen.Snake, Screen.Commitment, Screen.Dice, Screen.CheckPrompt,
         Screen.SkipConfirm, Screen.SealCard, Screen.CheckQr, Screen.Scan, Screen.CodeEntry, Screen.MatchFoundConfirm,
         Screen.CannotCheckConfirm, Screen.Collision, Screen.CollisionReport, Screen.CheckResult, Screen.Words,
         Screen.WordsOverview, Screen.DeviceSwap, Screen.ReadbackEntry, Screen.ReadbackMismatch, Screen.ReadbackDone,
@@ -2221,8 +2278,11 @@ class CeremonyModel(
         Screen.Snapshot, Screen.About -> true
     }
 
-    /** The slot is collecting and Device entropy shows: extras go into the pool (until the commitment). */
-    private fun collecting(): Boolean = session && running == null && mutable.value.screen == Screen.DeviceEntropy
+    /** Device entropy, and Snake, which is played over it. */
+    private fun collects(screen: Screen): Boolean = screen == Screen.DeviceEntropy || screen == Screen.Snake
+
+    /** The slot is collecting and Device entropy or Snake over it shows: extras go into the pool (until the commitment). */
+    private fun collecting(): Boolean = session && running == null && collects(mutable.value.screen)
 
     /** A motion sample from the motion source: into the pool while collecting; zeroed either way. */
     private fun motionSample(sample: ByteArray) {

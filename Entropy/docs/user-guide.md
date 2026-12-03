@@ -129,11 +129,11 @@ Choose **12 words** (the default; it fills one KeepCrypt Hinge or Screw) or **24
 
 ### Device entropy
 
-The device gathers its own randomness. Touch timing and motion sensors are mixed in as extras that count for nothing. You may play Snake or Tetris while you wait. The games never touch your seed's randomness.
+The device gathers its own randomness. Touch timing and motion sensors are mixed in as extras that count for nothing. **Play while you wait** opens Snake, if you like; it never touches your seed's randomness.
 
-**On phones:** two switches, **Camera** and **Microphone**, are off unless you turn them on. Each asks for the phone's permission the first time. Cover the camera lens before you turn the camera on. A few frames, or two seconds of sound, are mixed in as extras that count for nothing; nothing is recorded, saved or shown. If you refuse, or the phone has none, the ceremony goes on without it. Your seed does not need either of them.
+**On phones:** steer Snake by swiping on its board or with its four buttons; **Leave** goes back. Two switches, **Camera** and **Microphone**, are off unless you turn them on. Each asks for the phone's permission the first time. Cover the camera lens before you turn the camera on. A few frames, or two seconds of sound, are mixed in as extras that count for nothing; nothing is recorded, saved or shown. If you refuse, or the phone has none, the ceremony goes on without it. Your seed does not need either of them.
 
-**On the Pi:** a progress bar fills as the hardware generator's bytes pass their health tests. **Play while you wait** opens Snake.
+**On the Pi:** a progress bar fills as the hardware generator's bytes pass their health tests; Snake closes once it is full.
 
 In **Dice-only seed** mode this step, **Commitment C** and **Reveal D** do not happen: you go straight to the dice.
 

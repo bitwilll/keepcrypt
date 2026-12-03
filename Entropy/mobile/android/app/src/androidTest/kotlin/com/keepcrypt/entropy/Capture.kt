@@ -846,8 +846,26 @@ internal object Capture {
      * The permission prompt's "Don't allow": the first prompt's permission_deny_button, or a later prompt's, which
      * Android names permission_deny_and_dont_ask_again_button (ScanRefusedTest's second denial, run 41275381593).
      */
+    /** The permission controller, which shows the prompt. */
+    private val PROMPT_PACKAGE: Pattern = Pattern.compile("com[.](google[.])?android[.]permissioncontroller")
+
     val PROMPT_DENY: BySelector =
         By.res(Pattern.compile("com[.](google[.])?android[.]permissioncontroller:id/permission_deny(_and_dont_ask_again)?_button"))
+
+    /**
+     * The permission prompt's "Don't allow", within 10 s: the prompt scrolled where it lies below the screen (the
+     * test-registry app's name at font scale 2.0 on a 320 dp screen, kc36: three runs of three), by its scrollable's
+     * accessibility action, as denyPrompt presses.
+     */
+    fun promptDeny(device: UiDevice): UiObject2? {
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            val deny = device.wait(Until.findObject(PROMPT_DENY), 1_000)
+            if (deny != null) return deny
+            device.findObject(By.pkg(PROMPT_PACKAGE).scrollable(true))?.accessibilityNodeInfo?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+        }
+        return null
+    }
 
     /**
      * Presses the permission prompt's "Don't allow" (deny, found by PROMPT_DENY) once, then waits up to

@@ -7,8 +7,8 @@
 // compile.
 
 /// A screen of the ceremony (docs/mobile-apps.md, "Screens and user flow"), in Screen.kt's order: First
-/// launch, the start-up self-test, Go offline, Home, Length, Device entropy and Commitment (Mixed only),
-/// Dice; the collision check; the words to the end of the ceremony; the encrypted backup and the other
+/// launch, the start-up self-test, Go offline, Home, Length, Device entropy with its game Snake and Commitment
+/// (Mixed only), Dice; the collision check; the words to the end of the ceremony; the encrypted backup and the other
 /// exports; Home's Check a backup, Load registry snapshot and About; "Working...", which every other long
 /// call shows; and the stop screen a halt ends on.
 enum Screen: String, CaseIterable {
@@ -18,6 +18,7 @@ enum Screen: String, CaseIterable {
     case home = "home"
     case length = "length"
     case deviceEntropy = "device_entropy"
+    case snake = "snake"
     case commitment = "commitment"
     case dice = "dice"
     case checkPrompt = "check_prompt"
@@ -75,6 +76,7 @@ enum Screen: String, CaseIterable {
         case .home: return "Home"
         case .length: return "How many words?"
         case .deviceEntropy: return "Device entropy"
+        case .snake: return "Snake"
         case .commitment: return "Commitment C"
         case .dice: return "Dice"
         case .checkPrompt: return "Check for collisions"
@@ -134,7 +136,7 @@ enum Screen: String, CaseIterable {
              .backupConfirm, .bip39Entry, .watchAccountQr, .watchDescriptorQr, .registerQr, .revealD,
              .backupCheckEntry:
             return true
-        case .firstLaunch, .selfTest, .goOffline, .home, .length, .deviceEntropy, .commitment, .dice,
+        case .firstLaunch, .selfTest, .goOffline, .home, .length, .deviceEntropy, .snake, .commitment, .dice,
              .checkPrompt, .skipConfirm, .sealCard, .checkQr, .scan, .codeEntry, .matchFoundConfirm,
              .cannotCheckConfirm, .collision, .checkResult, .deviceSwap, .readbackDone, .wallet, .backupOffer,
              .backupSave, .backupVerified, .watchOffer, .bip39Ask, .watchSummary, .registerOffer, .revealDOffer,

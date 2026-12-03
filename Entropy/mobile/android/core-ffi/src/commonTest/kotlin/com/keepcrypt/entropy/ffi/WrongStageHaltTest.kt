@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 /**
  * A call in a stage that does not offer it halts, and every later call does too (tasks/todo.md, M5
  * group 13; group 8's rule, through the bridge): commit at home is the shell's bug, the slot halts
- * and drops what it held, and from then on each of the 38 calls, a discard and a wipe among them,
+ * and drops what it held, and from then on each of the 39 calls, a discard and a wipe among them,
  * throws KcHalt, its reason internal (M5 commit U3a), as is Core.halt's own after it. Its own process
  * (forkEvery), since the halt latches the process's slot for good.
  */
@@ -57,8 +57,9 @@ class WrongStageHaltTest {
             { Core.revealDeviceLeg() },
             { Core.loadSnapshot(today, byteArrayOf(1)) },
             { Core.openBackup(List(8) { secretOf("aban") }, Secret(byteArrayOf(1))) },
+            { Core.decode(Native.call(Wire.GAME_RANDOM, ByteArray(0))) { it.gameBytes() } },
         )
-        assertTrue(every.size == 38, "one call per op")
+        assertTrue(every.size == 39, "one call per op")
         for (call in every) assertEquals(HaltReason.Internal, assertFailsWith<KcHalt> { call() }.reason)
         assertEquals(HaltReason.Internal, assertFailsWith<KcHalt> { Core.halt() }.reason)
     }

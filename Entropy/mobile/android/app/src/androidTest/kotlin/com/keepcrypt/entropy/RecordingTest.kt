@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.keepcrypt.entropy.Capture.finish
 import com.keepcrypt.entropy.Capture.launch
@@ -97,6 +98,8 @@ class RecordingTest {
             } catch (later: Throwable) {
                 first.addSuppressed(later)
             }
+            // A failure with Quick Settings open leaves it over the next test's app (kc37: MixedJourneyTest).
+            shellText("cmd statusbar collapse")
             throw first
         }
         stopRecorder()
@@ -158,10 +161,8 @@ class RecordingTest {
     private fun tapTile() {
         expandedSettings()
         for (drags in 0..DRAGS) {
-            val tile = device.wait(Until.findObject(By.desc(TILE)), 3_000) ?: device.findObject(By.text(TILE))
-            if (tile != null) {
-                tile.click()
-                probe("recorder: its tile pressed after " + drags + " drags")
+            if (device.wait(Until.hasObject(By.desc(TILE)), 3_000) == true || device.hasObject(By.text(TILE))) {
+                tileAtRest(drags).click()
                 return
             }
             if (drags == DRAGS) break
@@ -179,6 +180,26 @@ class RecordingTest {
                 Capture.windowsOnScreen().joinToString("; ") + "; the pager shows: " + systemUiLabels(pager()) +
                 "; SystemUI shows: " + systemUiLabels(),
         )
+    }
+
+    /**
+     * The tile once it has stopped moving: found at the same place twice, a quarter of a second apart. Its label
+     * shows while its page still slides into place, and a press on it then is lost: kc37, one run a cold boot, 16 boots
+     * each, the press at first sight lost in 7 and the press at rest in none (places read on the way, in some).
+     */
+    private fun tileAtRest(drags: Int): UiObject2 {
+        val places = ArrayList<Rect>()
+        repeat(20) {
+            val tile = device.findObject(By.desc(TILE)) ?: device.findObject(By.text(TILE))
+            val place = tile?.visibleBounds
+            if (tile != null && place == places.lastOrNull()) {
+                probe("recorder: its tile at rest after " + drags + " drags, at " + places)
+                return tile
+            }
+            if (place != null) places.add(place)
+            SystemClock.sleep(250)
+        }
+        throw AssertionError("the screen-record tile never came to rest: " + places)
     }
 
     /** One page dragged to the left across [pager] in single motion events, held still for a second, then let go. */

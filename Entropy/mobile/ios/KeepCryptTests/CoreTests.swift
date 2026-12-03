@@ -56,6 +56,16 @@ final class CoreTests: XCTestCase {
         assertWiped("a malformed code")
         try done(core.cannotCheck(), "cannot check")
 
+        // Snake's bytes, in a stage with a seed sealed: a round and its moves, which change no stage.
+        try sealed(rolls)
+        var snake = try done(core.newSnake(), "a round")
+        assertWiped("a round")
+        for _ in 0..<13 { snake = try done(core.moveSnake(snake), "a move") }
+        XCTAssertTrue(snake.over)
+        assertWiped("the moves")
+        try done(core.startCheck(), "the stage is as it was")
+        try done(core.cannotCheck(), "cannot check")
+
         // The restart to Ready by Skip, and its 12 words pages.
         try sealed(rolls)
         try done(core.skipCheck(), "skip")

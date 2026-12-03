@@ -249,3 +249,24 @@ scripts that read the changed one (grep for its name and its markers) and run th
   unit tests alone, which do not hold it.
 - **Rule:** when a constant changes, search for its parts (here "invalid" beside "registry"), escaped forms too, and run
   locally at least one test of each kind that reads it, the UI tests included, before the push.
+
+## 2026-11-29: several CI watches used up GitHub's API limit
+
+- **Mistake:** I ran a polling loop for each CI run, and together they exhausted the account's API limit; their errors then read
+  like failures.
+- **Root cause:** each loop was started for its own run, with no count of what was already polling.
+- **Rule:** one slow watch (five minutes or more) covers every run; an API error is not a result.
+
+## 2026-11-29: key commands offered with a Run button
+
+- **Mistake:** I gave the offline key's commands in shell-tagged blocks; the app adds a Run button to those, and they ran on the
+  owner's online Mac.
+- **Root cause:** I wrote for the offline computer without asking what the app does with the block on this one.
+- **Rule:** a command that must not run on this computer is never in a shell-tagged block.
+
+## 2026-11-29: "verified" read as "resolves"
+
+- **Mistake:** I told the owner that merging would put nocash.org online because Vercel lists the domain as verified; its DNS
+  answered SERVFAIL.
+- **Root cause:** one system's word about ownership was taken for the state of another, and no lookup was made.
+- **Rule:** before saying an address will work, look it up.

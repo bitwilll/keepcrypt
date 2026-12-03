@@ -748,6 +748,11 @@ final class StandInCore: CeremonyCore {
     func registration() -> Reply<QrMatrix> { pass { core.registration() } }
     func revealDeviceLeg() -> Reply<Secret> { pass { core.revealDeviceLeg() } }
     func loadSnapshot(today: UInt32, file: Secret) -> Reply<RegistryHeader> { pass { core.loadSnapshot(today: today, file: file) } }
+    /// Snake's reply instead of Core's.
+    var gameReply: Reply<Snake>?
+
+    func newSnake() -> Reply<Snake> { pass { gameReply ?? core.newSnake() } }
+    func moveSnake(_ snake: Snake) -> Reply<Snake> { pass { gameReply ?? core.moveSnake(snake) } }
     func openBackup(entries: [Secret], file: Secret) -> Reply<OpenedBackup> { pass { core.openBackup(entries: entries, file: file) } }
 }
 

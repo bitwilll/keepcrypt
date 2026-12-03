@@ -55,6 +55,8 @@ use keepcrypt_core::{
 };
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
+use crate::game::{self, GAME_BYTES};
+
 /// This app in a backup's `created-by:` line, `keepcrypt-<app> X.Y.Z` with the crate version (one
 /// workspace version for every crate and both apps, scripts/check-version.sh). The iPhone reaches
 /// this crate through keepcrypt-capi and writes `ios`; every other target is Android's, host builds
@@ -936,6 +938,20 @@ impl Slot {
         })
     }
 
+    /// Bytes for drawing the waiting game, from core's own OS read for games (`game`): in every
+    /// stage, and it changes none. An OS error halts, as the commitment reads the same source.
+    pub fn game_bytes(&self) -> Reply<[u8; GAME_BYTES]> {
+        self.game_bytes_from(game::draw)
+    }
+
+    /// `game_bytes`, drawn by `draw`, which the unit tests make fail.
+    fn game_bytes_from(
+        &self,
+        draw: impl FnOnce() -> Result<[u8; GAME_BYTES], CoreError>,
+    ) -> Reply<[u8; GAME_BYTES]> {
+        self.call(|_| Ok(draw().map_err(HaltReason::from)?))
+    }
+
     /// The device leg's credit, while `Collecting`.
     pub fn device_progress(&self) -> Reply<DeviceProgress> {
         self.call(|held| match &held.stage {
@@ -1494,6 +1510,27 @@ mod tests {
         assert_eq!(CREATED_BY.app(), app);
         let version = CREATED_BY.version().map(|n| n.to_string()).join(".");
         assert_eq!(version, env!("CARGO_PKG_VERSION"));
+    }
+
+    /// The game call's OS error (CLAUDE.md rule 3): the slot halts as any source fault halts it, what
+    /// it held goes, and the next draw, which would work, answers with the halt.
+    #[test]
+    fn a_game_draw_that_fails_halts_the_slot() {
+        let slot = Slot::new();
+        assert!(matches!(
+            slot.start(SeedLength::Words12, Mode::Mixed),
+            Reply::Done(())
+        ));
+        let failed = || Err(CoreError::Source(SourceFault::Os));
+        assert!(matches!(
+            slot.game_bytes_from(failed),
+            Reply::Halted(HaltReason::EntropySource)
+        ));
+        assert_eq!(slot.holds().stage, StageKind::Halted);
+        assert!(matches!(
+            slot.game_bytes(),
+            Reply::Halted(HaltReason::EntropySource)
+        ));
     }
 
     /// Each `CoreError` variant's name: the exhaustive match makes a new variant a compile error

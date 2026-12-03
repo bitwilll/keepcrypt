@@ -116,7 +116,16 @@ fun Screens(
                     state,
                     registry,
                     onSwitch = { kind -> model.switchExtra(kind, extras) },
+                    onPlay = model::playSnake,
                     onContinue = model::deviceEntropyDone,
+                )
+                Screen.Snake -> SnakeScreen(
+                    state,
+                    registry,
+                    onTick = model::gameTick,
+                    onSteer = model::steerSnake,
+                    onAgain = model::playAgain,
+                    onLeave = model::leaveSnake,
                 )
                 Screen.Commitment -> Commitment(state, registry, onContinue = model::commitmentDone)
                 Screen.Dice -> Dice(

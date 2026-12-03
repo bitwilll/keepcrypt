@@ -72,11 +72,12 @@ class WireTablesTest {
             "REVEAL_DEVICE_LEG" to Wire.REVEAL_DEVICE_LEG,
             "LOAD_SNAPSHOT" to Wire.LOAD_SNAPSHOT,
             "OPEN_BACKUP" to Wire.OPEN_BACKUP,
+            "GAME_RANDOM" to Wire.GAME_RANDOM,
         )
         val rust = Regex("^pub const ([A-Z_]+): u32 = (\\d+);$", RegexOption.MULTILINE).findAll(wire)
             .map { it.groupValues[1] to it.groupValues[2].toInt() }.toList()
         assertEquals(rust, kotlin)
-        assertEquals((1..38).toList(), kotlin.map { it.second })
+        assertEquals((1..39).toList(), kotlin.map { it.second })
         assertEquals(0, kotlin.count { it.second == Wire.HALT }, "HALT is no op of the table")
     }
 

@@ -10,7 +10,7 @@
 // through the Save hook in its corrupt mode (a byte of the read-back changed): the save names the verify's
 // refusal, and Skip goes on. The simulator has no camera, so a camera allowed but absent (scanMissing) and one
 // that fails are the model's tests' (CeremonyScanStopTests) and I2's. Also M8 E1's refused microphone
-// on Device entropy. Through the UI alone but the hooks and iOS's prompts.
+// on Device entropy, and M5b's Snake over it. Through the UI alone but the hooks and iOS's prompts.
 
 #if KC_TEST_HOOKS
 import XCTest
@@ -72,9 +72,39 @@ final class CheckEdgesUITests: XCTestCase {
         XCTAssertEqual(hexBytes(app.element("commitment_hex").label).count, 32, "C as 32 bytes")
     }
 
+    /// M5b: Snake, opened from Device entropy, steered up to the wall, played again and left; then the commitment.
+    /// In this build a move takes a second, and the facts line gives the head's cell (public).
+    func testSnakeIsPlayedWhileDeviceEntropyWaitsAndTheCeremonyGoesOn() {
+        let app = XCUIApplication()
+        app.toHome()
+        app.press("new_seed")
+        app.on("length", "Length")
+        app.press("words_12")
+        app.on("device_entropy", "Device entropy", timeout: 120)
+        app.waitLabel("play_snake", "Play while you wait")
+        app.pressTo("play_snake", "snake")
+        XCTAssertEqual(app.element("snake_board").label, "Snake board")
+        let up = app.buttons["snake_up"]
+        XCTAssertTrue(up.waitForExistence(timeout: 30), "Snake's Up; " + app.facts())
+        app.pressUntil(up, "Snake's Up", placed: true) { !app.facts().contains("snake row 9") }
+        XCTAssertFalse(app.facts().contains("snake none"), "the round goes on: " + app.facts())
+        XCTAssertFalse(app.buttons["snake_again"].isEnabled, "no new round before the end")
+        XCTAssertTrue(app.within(60) { app.buttons["snake_again"].isEnabled }, "the wall ends the round; " + app.facts())
+        app.waitLabel("snake_over", "Round over.")
+        XCTAssertFalse(up.isEnabled, "no steering then")
+        app.pressUntil(app.buttons["snake_again"], "Play again", placed: true) { up.isEnabled }
+        app.pressTo("snake_leave", "device_entropy")
+        pass("snake: opened, steered, ended, played again and left")
+        app.press("continue")
+        app.on("commitment", "the commitment, after Snake", timeout: 120)
+        XCTAssertEqual(hexBytes(app.element("commitment_hex").label).count, 32, "C as 32 bytes")
+    }
+
     func testARefusedCameraOffersSettingsAndTheCodeAMirrorMisreadAndAWrongInsertAreReadAgainAndACorruptSaveIsRefused() throws {
         let seed = try JourneyVectors.seed("dice-50-words12")
         let app = XCUIApplication()
+        // As the microphone's above: an earlier run's refusal here would leave no prompt to refuse.
+        app.resetAuthorizationStatus(for: .camera)
         app.launchEnvironment["KC_HOOK_SAVE"] = "corrupt"
         let started = Date()
         app.toHome()

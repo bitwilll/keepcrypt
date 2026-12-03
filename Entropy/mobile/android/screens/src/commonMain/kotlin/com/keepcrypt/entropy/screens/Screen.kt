@@ -6,7 +6,7 @@ package com.keepcrypt.entropy.screens
  * here without an id fails to compile, and so does one without its class in isProtected. The order is
  * the one walk CaptureTest takes through them in one activity: First launch, the first screen of
  * every start, the self-test its Continue runs (lead decision M5-50), Go offline, Home, Length, Device
- * entropy (Mixed only), Commitment (Mixed only) and Dice (commit 16); the collision check (commit 17):
+ * entropy (Mixed only) with its waiting game Snake, Commitment (Mixed only) and Dice (commit 16); the collision check (commit 17):
  * the check prompt, Skip's confirm, the seal card, its check QR (Stage U's U3d), the scan screen (commit
  * 18), the code entry, Match found's and Cannot check's confirms, the collision result, the
  * collision-report QR and, after the restart it leads to, the result before the words; the words to
@@ -28,6 +28,7 @@ enum class Screen {
     Home,
     Length,
     DeviceEntropy,
+    Snake,
     Commitment,
     Dice,
     CheckPrompt,
@@ -81,6 +82,7 @@ fun screenId(screen: Screen): String = when (screen) {
     Screen.Home -> "home"
     Screen.Length -> "length"
     Screen.DeviceEntropy -> "device_entropy"
+    Screen.Snake -> "snake"
     Screen.Commitment -> "commitment"
     Screen.Dice -> "dice"
     Screen.CheckPrompt -> "check_prompt"
@@ -138,6 +140,7 @@ fun screenTitle(screen: Screen): String = when (screen) {
     Screen.Home -> "Home"
     Screen.Length -> "How many words?"
     Screen.DeviceEntropy -> "Device entropy"
+    Screen.Snake -> "Snake"
     Screen.Commitment -> "Commitment C"
     Screen.Dice -> "Dice"
     Screen.CheckPrompt -> "Check for collisions"
@@ -203,7 +206,7 @@ fun isProtected(screen: Screen): Boolean = when (screen) {
     Screen.BackupPassphrase, Screen.BackupConfirm, Screen.Bip39Entry, Screen.WatchAccountQr, Screen.WatchDescriptorQr,
     Screen.RegisterQr, Screen.RevealD, Screen.BackupCheckEntry -> true
     Screen.FirstLaunch, Screen.SelfTest, Screen.GoOffline, Screen.Home, Screen.Length, Screen.DeviceEntropy,
-    Screen.Commitment, Screen.Dice, Screen.CheckPrompt, Screen.SkipConfirm, Screen.SealCard, Screen.CheckQr, Screen.Scan,
+    Screen.Snake, Screen.Commitment, Screen.Dice, Screen.CheckPrompt, Screen.SkipConfirm, Screen.SealCard, Screen.CheckQr, Screen.Scan,
     Screen.CodeEntry, Screen.MatchFoundConfirm, Screen.CannotCheckConfirm, Screen.Collision, Screen.CheckResult,
     Screen.DeviceSwap, Screen.ReadbackDone, Screen.Wallet, Screen.BackupOffer, Screen.BackupSave, Screen.BackupVerified,
     Screen.WatchOffer, Screen.Bip39Ask, Screen.WatchSummary, Screen.RegisterOffer, Screen.RevealDOffer, Screen.Checklist,

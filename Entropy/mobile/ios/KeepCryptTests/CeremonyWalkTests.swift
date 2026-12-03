@@ -15,9 +15,9 @@ final class CeremonyWalkTests: XCTestCase {
         assertSlotEmptied()
     }
 
-    /// Walk.kt's screens: the 48 screens but Stop, each reached and checked, and its four states.
+    /// Walk.kt's screens: the 49 screens but Stop, each reached and checked, and its four states.
     func testTheWalkReachesEveryScreenButTheStopScreen() {
-        XCTAssertEqual(Walk.screens.count, 48, "Walk.kt's 48 screens")
+        XCTAssertEqual(Walk.screens.count, 49, "Walk.kt's 49 screens")
         for screen in Walk.screens {
             let rig = Walk.to(screen)
             XCTAssertEqual(rig.screen, screen, screen.id)

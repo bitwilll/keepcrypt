@@ -28,6 +28,9 @@ import kotlin.test.assertTrue
  * Walk.protected, the docs' list. Each walk leaves the slot at home (wipeAll after it).
  */
 class LeavingTest {
+    /** The screen a Public one leaves under the cover: itself, but Snake closes to Device entropy (M5b). */
+    private fun left(screen: Screen): Screen = if (screen == Screen.Snake) Screen.DeviceEntropy else screen
+
     @AfterTest
     fun emptyTheSlot() {
         assertTrue(Core.wipeAll() is Reply.Done)
@@ -60,7 +63,7 @@ class LeavingTest {
                 }
                 else -> {
                     val state = rig.model.state.value
-                    assertEquals(screen, state.screen, "$name: leaving a Public screen")
+                    assertEquals(left(screen), state.screen, "$name: leaving a Public screen")
                     assertEquals(Overlay.Cover, state.overlay, "$name: the privacy cover")
                     assertNull(state.notice, name)
                     assertEquals(held, rig.model.held.value, "$name: leaving a Public screen kept what is held")
@@ -187,11 +190,11 @@ class LeavingTest {
             kept.clock.now += Timers.BACKGROUND_MILLIS - 1_000
             kept.model.tick()
             kept.model.appReturned()
-            assertEquals(screen, kept.screen, "$name: 59 s away")
+            assertEquals(left(screen), kept.screen, "$name: 59 s away")
             assertEquals(held, kept.model.held.value, "$name: 59 s away kept what is held")
             assertEquals(Overlay.Cover, kept.model.state.value.overlay, "$name: back within 60 s, the cover stays")
             kept.model.dismissOverlay()
-            assertEquals(screen, kept.screen, "$name: the tap only uncovers")
+            assertEquals(left(screen), kept.screen, "$name: the tap only uncovers")
             assertNull(kept.model.state.value.overlay, "$name: the tap uncovered")
             assertEquals(page, kept.model.state.value.page, name)
             assertTrue(Core.wipeAll() is Reply.Done)

@@ -19,7 +19,7 @@ final class ScreenTableTests: XCTestCase {
         XCTAssertEqual(Set(table.keys), ["about", "screens"], "the table's keys")
         let rows = try XCTUnwrap(table["screens"] as? [[String: String]], "the table's screens")
         XCTAssertEqual(rows.count, Screen.allCases.count, "as many screens as Screen.swift's")
-        XCTAssertEqual(rows.count, 49, "the 49 screens of Screen.kt")
+        XCTAssertEqual(rows.count, 50, "the 50 screens of Screen.kt")
         for (index, (row, screen)) in zip(rows, Screen.allCases).enumerated() {
             let at = "screen \(index + 1)"
             XCTAssertEqual(Set(row.keys), ["id", "name", "title", "kind"], at)

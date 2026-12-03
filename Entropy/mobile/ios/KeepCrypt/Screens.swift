@@ -119,7 +119,12 @@ struct Screens: View {
         case .deviceEntropy:
             DeviceEntropyScreen(
                 state: state, testRegistry: registry, onCamera: model.cameraSwitched, onMicrophone: model.microphoneSwitched,
-                onContinue: model.deviceEntropyDone)
+                onPlay: model.playSnake, onContinue: model.deviceEntropyDone)
+        case .snake:
+            SnakeScreen(
+                snake: state.snake, testRegistry: registry, onSteer: model.steerSnake, onAgain: model.playAgain,
+                onLeave: model.leaveSnake)
+                .modifier(GameTicks(tick: model.gameTick))
         case .commitment:
             CommitmentScreen(state: state, testRegistry: registry, onContinue: model.commitmentDone)
         case .dice:
@@ -257,6 +262,25 @@ struct Screens: View {
             WorkingScreen(testRegistry: registry)
         case .stop:
             StopScreen(state: state, testRegistry: registry)
+        }
+    }
+}
+
+/// Snake's ticks while its screen shows and the app is active: the view's own, never the model's timers, and
+/// no input (the idle time runs on). Made once (State), so a redraw does not start the interval again.
+private struct GameTicks: ViewModifier {
+    let tick: () -> Void
+    @Environment(\.scenePhase) private var phase
+    #if KC_TEST_HOOKS
+    // A move a second in the UI tests' build alone: a synthesized press takes that long to land.
+    @State private var ticks = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    #else
+    @State private var ticks = Timer.publish(every: Snake.secondsPerMove, on: .main, in: .common).autoconnect()
+    #endif
+
+    func body(content: Content) -> some View {
+        content.onReceive(ticks) { _ in
+            if phase == .active { tick() }
         }
     }
 }

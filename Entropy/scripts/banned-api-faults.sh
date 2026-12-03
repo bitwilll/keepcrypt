@@ -118,7 +118,8 @@ tools='awk basename cmp dirname find git grep mktemp od rm rustc sed sort tr'
 # open call take sw_halt_decl and sw_open_settings to kept_hits, and a file with a catch, which
 # takes sw_catch to kt_text and its awk. C5's (lead decision M6-5): the UI-test scheme, whose
 # TestHooks takes sw_hooks_schemes to kt_text and its awk, and another scheme naming TestHooks, which
-# takes it to its second grep.
+# takes it to its second grep. M5b's: a game of each phone, whose files reach their own rules, the
+# Kotlin one's Core line taking kt_games_core to kept_hits.
 fixtures='clean-kt-shipping-allowed/mobile/android/secure-ui/src/main/kotlin/com/keepcrypt/entropy/secure/SecureActivity.kt
 clean-kt-shipping-allowed/mobile/android/app/src/main/kotlin/com/keepcrypt/app/MainActivity.kt
 clean-kt-shipping-allowed/mobile/android/app/src/main/kotlin/com/keepcrypt/app/Screens.kt
@@ -159,7 +160,9 @@ clean-sw-allowed/mobile/ios/KeepCrypt/Ceremony.swift
 clean-sw-allowed/mobile/ios/KeepCrypt/OpenSettings.swift
 clean-sw-allowed/mobile/ios/KeepCrypt/Core.swift
 clean-sw-allowed/mobile/ios/KeepCrypt.xcodeproj/xcshareddata/xcschemes/KeepCrypt-TestHooks.xcscheme
-swtesthook-testhooks-in-the-shipping-scheme/mobile/ios/KeepCrypt.xcodeproj/xcshareddata/xcschemes/KeepCrypt-Shipping.xcscheme'
+swtesthook-testhooks-in-the-shipping-scheme/mobile/ios/KeepCrypt.xcodeproj/xcshareddata/xcschemes/KeepCrypt-Shipping.xcscheme
+clean-shell-allowed/mobile/android/screens/src/commonMain/kotlin/com/keepcrypt/entropy/screens/games/SnakeGame.kt
+clean-shell-allowed/mobile/ios/KeepCrypt/Games/Snake.swift'
 # The workflow fixtures' files in the workflows directory, FIXTURE/FILE, found as the tree's were
 # (2026-10-28): the one whose lenient dependency verification is a bootstrap hit that kept_hits
 # reads too, so kt_bootstrap runs its sed and its sort.

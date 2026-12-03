@@ -15,6 +15,24 @@ let developmentBuild = appVersion + " development build: do not use for real fun
 /// The app's name, the first screens' title.
 let appName = "KeepCrypt"
 
+/// Snake's texts, its heading apart (the screen's title).
+enum SnakeTexts {
+    static let board = "Snake board"
+    static let roundOver = "Round over."
+    static let again = "Play again"
+    static let leave = "Leave"
+
+    /// A heading's button.
+    static func steer(_ heading: SnakeHeading) -> String {
+        switch heading {
+        case .up: return "Up"
+        case .down: return "Down"
+        case .left: return "Left"
+        case .right: return "Right"
+        }
+    }
+}
+
 /// The texts of the start screens, in each screen's order (Android's FirstLaunch.kt and StartScreens.kt).
 enum StartTexts {
     static let firstLaunchMakes =
@@ -55,6 +73,9 @@ enum StartTexts {
     static let safeIfEither = "Your seed is safe if either your phone or your dice are honest."
     static let deviceEntropyNote =
         "Tap the screen and move the phone if you like: your touches and its motion are mixed in, though the seed's safety never rests on them. The phone's own random source is read when you continue."
+
+    /// Opens Snake (pi/app's step 4).
+    static let play = "Play while you wait"
 
     static let extrasNote =
         "Two extras, off by default. They add no credit, and nothing they take is shown, saved or sent."

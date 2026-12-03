@@ -193,15 +193,25 @@ fun extraLine(kind: PhoneExtra, state: ExtraState): String = when (kind) {
  * default mode's one sentence; touches and the phone's motion go into the pool while it shows, with
  * no credit (the model's touched and its motion source); the two switched extras, off on every entry
  * ("The camera and microphone extras"; the model's switchExtra), each with a line that says what it
- * does or why it is off, its switch disabled once it is mixed in; and Continue makes the commitment,
+ * does or why it is off, its switch disabled once it is mixed in; "Play while you wait" opens Snake
+ * (SnakeScreen.kt), over which all of that goes on; and Continue makes the commitment,
  * which reads the phone's random source.
  */
 @Composable
-fun DeviceEntropy(state: UiState, testRegistry: Boolean, onSwitch: (PhoneExtra) -> Unit, onContinue: () -> Unit) {
+fun DeviceEntropy(
+    state: UiState,
+    testRegistry: Boolean,
+    onSwitch: (PhoneExtra) -> Unit,
+    onPlay: () -> Unit,
+    onContinue: () -> Unit,
+) {
     KitScreen(
         screenId(Screen.DeviceEntropy),
         testRegistry,
-        actions = { KitButton("Continue", "continue", onClick = onContinue) },
+        actions = {
+            KitButton(PLAY_SNAKE, "play_snake", onClick = onPlay)
+            KitButton("Continue", "continue", onClick = onContinue)
+        },
     ) {
         Heading("Device entropy")
         KitText(SAFE_IF_EITHER, tag = "device_entropy_sentence")

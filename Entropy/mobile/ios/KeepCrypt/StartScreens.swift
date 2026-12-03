@@ -152,12 +152,13 @@ struct LengthScreen: View {
 /// touches and the phone's motion go into the pool while it shows, with no credit (the model's touched
 /// and its motion source), and Continue makes the commitment, which reads the phone's random source. The
 /// camera's and the microphone's switches (docs/mobile-apps.md, "The camera and microphone extras") are off
-/// on every entry, each with a line that says what it does or why it is off.
+/// on every entry, each with a line that says what it does or why it is off. "Play while you wait" opens Snake.
 struct DeviceEntropyScreen: View {
     let state: UiState
     let testRegistry: Bool
     let onCamera: () -> Void
     let onMicrophone: () -> Void
+    let onPlay: () -> Void
     let onContinue: () -> Void
 
     var body: some View {
@@ -174,6 +175,7 @@ struct DeviceEntropyScreen: View {
                 label: StartTexts.microphoneLabel, id: "extra_microphone", shown: state.microphone,
                 line: microphoneLine(state.microphone), action: onMicrophone)
         } actions: {
+            KitButton(StartTexts.play, id: "play_snake", action: onPlay)
             KitButton(StartTexts.continueButton, id: "continue", action: onContinue)
         }
     }

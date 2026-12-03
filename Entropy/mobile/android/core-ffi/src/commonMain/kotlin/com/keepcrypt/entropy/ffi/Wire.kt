@@ -62,12 +62,16 @@ internal object Wire {
     const val REVEAL_DEVICE_LEG = 36
     const val LOAD_SNAPSHOT = 37
     const val OPEN_BACKUP = 38
+    const val GAME_RANDOM = 39
 
     /** The Seal ID's length: 8 Crockford characters. */
     const val SEAL_ID_LEN = 8
 
     /** C and D: 32 bytes each. */
     const val LEG_LEN = 32
+
+    /** A game draw: 32 bytes. */
+    const val GAME_LEN = 32
 
     /** Crockford base32, the Seal ID's alphabet. */
     const val CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -369,6 +373,9 @@ internal fun Reader.openedBackup(): OpenedBackup {
     val seal = sealCard()
     return OpenedBackup(fingerprint, seal, qrMatrix())
 }
+
+/** A game draw's 32 bytes: no secret, for the waiting game's board alone. */
+internal fun Reader.gameBytes(): ByteArray = bytes(Wire.GAME_LEN)
 
 /** D: its 32 bytes, as a Secret. */
 internal fun Reader.deviceLeg(): Secret = Secret(bytes(Wire.LEG_LEN))

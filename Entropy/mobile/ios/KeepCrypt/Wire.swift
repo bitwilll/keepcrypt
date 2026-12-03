@@ -27,7 +27,7 @@ enum Wire {
     /// The slot halted, now or before. The code of the reason it latched follows.
     static let halted: UInt8 = 3
 
-    /// The op numbers, wire.rs's 1-38, and 0, an op the table does not hold, on which the slot
+    /// The op numbers, wire.rs's 1-39, and 0, an op the table does not hold, on which the slot
     /// halts (keepcrypt-capi's HALT).
     enum Op: UInt32, CaseIterable {
         case halt = 0
@@ -69,12 +69,15 @@ enum Wire {
         case revealDeviceLeg = 36
         case loadSnapshot = 37
         case openBackup = 38
+        case gameRandom = 39
     }
 
     /// The Seal ID's length: 8 Crockford characters.
     static let sealIdLength = 8
     /// C and D: 32 bytes each.
     static let legLength = 32
+    /// A game call's bytes: 32, never the pool's.
+    static let gameLength = 32
     /// Crockford base32, the Seal ID's alphabet.
     static let crockford: [UInt8] = Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ".utf8)
 }
@@ -609,6 +612,9 @@ extension Reader {
         guard let c = rest(), c.count == 0 || c.count == Wire.legLength else { return nil }
         return c
     }
+
+    /// A game call's 32 bytes (public: the game's alone).
+    mutating func gameBytes() -> [UInt8]? { publicBytes(Wire.gameLength) }
 
     mutating func sealCard() -> SealCard? {
         guard let grid = publicBytes(8), let colour = byte(), colour <= 7,

@@ -149,8 +149,8 @@ mod tests {
             backup: false,
         };
         assert_eq!(FFI.holds(), halted);
-        // Every op of the table, 1-38, and two it does not hold; then a start with its input.
-        for op in 0..=39 {
+        // Every op of the table, 1-39, and two it does not hold; then a start with its input.
+        for op in 0..=40 {
             assert_eq!(call(op, &[]), PANIC, "op {op}");
         }
         assert_eq!(call(wire::START, &[12, 2]), PANIC);

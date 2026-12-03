@@ -22,6 +22,9 @@ final class CeremonyLeavingTests: XCTestCase {
         assertSlotEmptied()
     }
 
+    /// The screen a leaving keeps of a Public one: itself, but Snake closes to Device entropy (M5b).
+    private func staysOn(_ screen: Screen) -> Screen { screen == .snake ? .deviceEntropy : screen }
+
     /// LeavingTest.kt's leavingAProtectedScreenOrALongCallDiscardsAtOnceAndAPublicOneIsCovered.
     func testLeavingAProtectedScreenOrALongCallDiscardsAtOnceAndAPublicOneIsCovered() {
         for screen in Walk.screens {
@@ -45,7 +48,7 @@ final class CeremonyLeavingTests: XCTestCase {
                 XCTAssertTrue(isDone(Core.shared.selfTest()), "\(name): leaving left something in core")
             } else {
                 let state = rig.model.state
-                XCTAssertEqual(state.screen, screen, "\(name): leaving a Public screen")
+                XCTAssertEqual(state.screen, staysOn(screen), "\(name): leaving a Public screen")
                 XCTAssertEqual(state.overlay, .cover, "\(name): the privacy cover")
                 XCTAssertNil(state.notice, name)
                 XCTAssertEqual(rig.model.held, held, "\(name): leaving a Public screen kept what is held")
@@ -170,11 +173,11 @@ final class CeremonyLeavingTests: XCTestCase {
             kept.clock.now += Timers.backgroundMillis - 1_000
             kept.model.tick()
             kept.model.appReturned()
-            XCTAssertEqual(kept.screen, screen, "\(name): 59 s away")
+            XCTAssertEqual(kept.screen, staysOn(screen), "\(name): 59 s away")
             XCTAssertEqual(kept.model.held, held, "\(name): 59 s away kept what is held")
             XCTAssertEqual(kept.model.state.overlay, .cover, "\(name): back within 60 s, the cover stays")
             kept.model.dismissOverlay()
-            XCTAssertEqual(kept.screen, screen, "\(name): the tap only uncovers")
+            XCTAssertEqual(kept.screen, staysOn(screen), "\(name): the tap only uncovers")
             XCTAssertNil(kept.model.state.overlay, "\(name): the tap uncovered")
             XCTAssertEqual(kept.model.state.page, page, name)
             assertSlotEmptied()

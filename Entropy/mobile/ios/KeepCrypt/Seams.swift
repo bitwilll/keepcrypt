@@ -51,6 +51,10 @@ protocol CeremonyCore: AnyObject {
     func revealDeviceLeg() -> Reply<Secret>
     func loadSnapshot(today: UInt32, file: Secret) -> Reply<RegistryHeader>
     func openBackup(entries: [Secret], file: Secret) -> Reply<OpenedBackup>
+    /// Snake's new round and a round one move on (Games/Snake.swift): the game's own random bytes, which
+    /// Core keeps to itself, and no path to the pool.
+    func newSnake() -> Reply<Snake>
+    func moveSnake(_ snake: Snake) -> Reply<Snake>
     /// Halts the slot (the shell's own bug, failed closed; Android's Core.halt, named apart since
     /// the gate keeps the one halt function to Ceremony.halt): the halt status with the slot's reason.
     func shellHalt() -> Reply<Void>

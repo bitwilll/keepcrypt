@@ -1,5 +1,5 @@
 // Back on every screen of the walk (tasks/todo.md, M6 item D2), ported from :screens' BackTest.kt (Stage U's
-// U2b), over the real slot: Back once and twice from each of the 48 screens but the stop screen, landing
+// U2b), over the real slot: Back once and twice from each of the 49 screens but the stop screen, landing
 // only where nothing is lost, by this class's own table (BackTest.kt's, row for row, from
 // docs/pi-firmware.md's buttons table and lead decision M5-75). Back never ends a session; the session,
 // the check and its nonce are held where Back stays in the ceremony, a typed code or passphrase is wiped by
@@ -23,6 +23,7 @@ final class CeremonyBackTests: XCTestCase {
         .goOffline: .firstLaunch,
         .home: .goOffline,
         .length: .home,
+        .snake: .deviceEntropy,
         .skipConfirm: .checkPrompt,
         .checkQr: .sealCard,
         .scan: .checkQr,

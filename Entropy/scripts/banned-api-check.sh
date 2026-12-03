@@ -573,8 +573,15 @@
 #              layout), any of the words Session, Wiped, add_extra, add_hw_samples, ceremony,
 #              SystemTime or Instant, or of the app's holders of the session and the HAL's clock,
 #              Stage, Held, App, Clock or now_ns: a game holds no session and no pool input, and
-#              keeps no clock. game_random in any file outside core/src/source.rs, core/src/lib.rs,
-#              core/tests/, core/examples/release_probe.rs and pi/app/src/games/. Session::new
+#              keeps no clock. game_random or gameRandom in any file outside core/src/source.rs,
+#              core/src/lib.rs, core/tests/, core/examples/release_probe.rs and pi/app/src/games/,
+#              and for the phones (M5b) ffi/src/game.rs, :core-ffi's Core.kt and Wire.kt, the files of
+#              :screens' games/ (Kotlin) and the iPhone's Core.swift, Wire.swift and Games/*.swift.
+#              In those two games folders, the ceremony and its model, a session, the extras, a
+#              source or seam of the pool's, a clock or time source, or storage, named as words
+#              (kt_games_names, sw_games_names); in Kotlin any name of the app's packages but
+#              ffi.Core and ffi.Reply, and of Core any call but gameRandom (kt_games_core); in Swift
+#              Core at all (the round is handed its bytes; "Core's" in prose passes). Session::new
 #              (spaces around :: allowed, and with the state named, Session::<Collecting>::new or
 #              <Session<Collecting>>::new) in any file under pi/app/src but pi/app/src/app.rs, and
 #              each match after its first in app.rs: pi/app starts sessions in one place, so a kept
@@ -1087,7 +1094,7 @@
 # or clipboard, also as the last part of a dotted name ("    requests,", "    clipboard," or
 # "    args.config," as a call's argument), is a hit like a wrapped import line (rename the
 # variable). Comments count for the Shell category too: a test or comment that
-# names game_random outside core and the games is a hit (call it the game call), and so is a
+# names game_random or gameRandom outside core and the games is a hit (call it the game call), and so is a
 # comment under pi/app/src that names Session::new (write "core's constructor"). Under pi/app, a
 # comment that names BufReader, process::Command, thread::spawn or a quoted "/path" is a Device hit
 # (name the path constant instead); so is a Vec's .truncate( or .append( (write the loop or use
@@ -1318,8 +1325,9 @@ in core/src, ffi/src, ffi/guard/src, ffi/jni/src, ffi/capi/src or pi/app/src, a 
 pi/app/ a discarded result (_ =, an _name binding, drop or forget of a call), clippy as a cfg
 predicate and /dev/stdout, /dev/stderr or /dev/tty, include! (by any path or alias) or a path
 attribute in any .rs file, a C #include of a file with a binary extension, the shells' paths to
-core: a session, pool input or clock named in the games, game_random named outside core and the
-games, a second Session::new in pi/app, and a release probe that does not call game_random; and in
+core: a session, pool input or clock named in the games (the phones' Kotlin and Swift ones too, and
+there the model, any core call but the game's, or storage), game_random or gameRandom named outside
+core, the games and the phones' boundary files, a second Session::new in pi/app, and a release probe that does not call game_random; and in
 pi/app the firmware's device rules: a path literal outside device/paths.rs or off its list, a file
 API outside device/, a file created outside device/usb.rs or any truncating, appending, renaming or
 directory API, rppal or nix outside device/, any I2C bus but bus 1 in device/linux.rs, MNT_FORCE, MNT_DETACH outside device/usb.rs, a
@@ -1691,9 +1699,42 @@ games_names() {
     -- "$1"
 }
 
-# Shell, outside core and the games: game_random anywhere in a name, like getrandom under Rule1.
+# Shell, outside core, the games and the phones' boundary: game_random, or gameRandom as Kotlin and
+# Swift write it, anywhere in a name, like getrandom under Rule1.
 game_random_use() {
-  grep -n -a -E -e 'game_random' -- "$1"
+  grep -n -a -E -e 'game_?[Rr]andom' -- "$1"
+}
+
+# Shell, the phones' games (M5b), games_names' analogues: their folders' files hold their boards and
+# nothing else. As words: no ceremony, model, session or extra, no seam that reaches the pool, no
+# clock or time source, and nothing that stores. Prose may say "the model" (a word before a dot, a
+# colon, a question mark or a bracket, or after a dot, is a use of one).
+games_shared='Session|Wiped|Ceremony[A-Za-z0-9_]*|Extra[A-Za-z0-9_]*|addExtra|add_extra|ADD_EXTRA|MotionSource|PhoneExtra|Native|Wire|Date|Calendar|Instant|[A-Za-z0-9_]*Clock|uptimeMillis|nowNanos|nowMillis'
+games_model='[Mm]odel[[:space:]]*([:?(]|[.][A-Za-z_])|[.][[:space:]]*[Mm]odel'
+kt_games_names() {
+  grep -n -a -E \
+    -e "${L}($games_shared|System|[A-Za-z]*nanoTime|currentTimeMillis|[A-Za-z]*[eE]lapsedRealtime[A-Za-z]*|TimeSource|measure[A-Za-z]*Time[A-Za-z]*|LocalDate[A-Za-z]*|ZonedDateTime|withFrame[A-Za-z]*|Choreographer|File|Files|Path|SharedPreferences|Bundle|rememberSaveable)$R" \
+    -e "${L}($games_model)" \
+    -e 'java[.](time|util|io|nio)|kotlin[.]time|kotlinx[.]datetime|android[.]os' \
+    -- "$1"
+}
+sw_games_names() {
+  grep -n -a -E \
+    -e "${L}($games_shared|Dispatch[A-Za-z0-9_]*|Timer|TimelineView|ProcessInfo|CFAbsoluteTime[A-Za-z]*|CACurrentMediaTime|CADisplayLink|mach_[a-z_]*time[a-z_]*|clock|clock_gettime[a-z_]*|gettimeofday|systemUptime|UserDefaults|AppStorage|SceneStorage|FileManager|Foundation|QuartzCore)$R" \
+    -e "${L}($games_model)" \
+    -e "${L}Core([^A-Za-z0-9_']|\$)" \
+    -- "$1"
+}
+
+# Shell, :screens' games: of the app's packages a game names only its own, Core and Reply (imported
+# one by one), and of Core only gameRandom, so no ceremony call and no other class of the app.
+kt_games_core() {
+  t=$(grep -n -a -E -e "${L}Core$R" -e 'com[.]keepcrypt' -- "$1")
+  case $? in 0) ;; 1) return 1 ;; *) return 2 ;; esac
+  kept_hits "${L}Core$R|com[.]keepcrypt" \
+    -e 's/^([0-9]+:)package com[.]keepcrypt[.]entropy[.]screens[.]games$/\1/' \
+    -e 's/^([0-9]+:)import com[.]keepcrypt[.]entropy[.]ffi[.](Core|Reply)$/\1/' \
+    -e 's/Core[.]gameRandom([^A-Za-z0-9_]|$)/\1/g'
 }
 
 # Shell, under pi/app/src: Session::new, the one constructor that ignores a kept Wiped, also with
@@ -2101,6 +2142,7 @@ threads_by_path() {
 kt_app=mobile/android/app/src/main/kotlin/com/keepcrypt/entropy
 kt_secure_ui=mobile/android/secure-ui/src/main/kotlin/com/keepcrypt/entropy/secure
 kt_screens=mobile/android/screens/src/commonMain/kotlin/com/keepcrypt/entropy/screens
+kt_core_ffi=mobile/android/core-ffi/src/commonMain/kotlin/com/keepcrypt/entropy/ffi
 
 # kept_hits ERE SED-ARGUMENT...: the lines of $t (grep -n output) that still match ERE (which holds
 # no %) after sed's deletions, given as the remaining arguments, each line printed as it was (sed's
@@ -4442,11 +4484,18 @@ EOF
         report Rule1 hashing "$rel"
         ;;
     esac
-    # Shell: the games' code, in either module layout; game_random outside core's allowed files and
-    # the games; Session::new under pi/app/src, where only its first in app.rs passes.
-    case $rel in pi/app/src/games.rs | pi/app/src/games/*) report Shell games_names "$rel" ;; esac
+    # Shell: the games' code, in either module layout, and the phones'; game_random outside core's
+    # allowed files, the games and the phones' boundary; Session::new under pi/app/src, where only
+    # its first in app.rs passes.
+    case $rel in
+      pi/app/src/games.rs | pi/app/src/games/*) report Shell games_names "$rel" ;;
+      "$kt_screens/games/"*) report Shell kt_games_names "$rel"; report Shell kt_games_core "$rel" ;;
+      "$sw_app/Games/"*) report Shell sw_games_names "$rel" ;;
+    esac
     case $rel in
       core/src/source.rs | core/src/lib.rs | core/tests/* | core/examples/release_probe.rs | pi/app/src/games/*) ;;
+      ffi/src/game.rs | "$kt_core_ffi/Core.kt" | "$kt_core_ffi/Wire.kt" | "$kt_screens/games/"*.kt) ;;
+      "$sw_app/Core.swift" | "$sw_app/Wire.swift" | "$sw_app/Games/"*.swift) ;;
       *) report Shell game_random_use "$rel" ;;
     esac
     case $rel in

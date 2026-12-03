@@ -30,12 +30,12 @@ final class ScreenTitlesTests: XCTestCase {
 
     /// D3's screens are Public, entered with no privacy gate, and their headings are their titles.
     func testTheStartScreensArePublicAndTitledByScreenSwift() {
-        let start: [Screen] = [.firstLaunch, .selfTest, .goOffline, .home, .length, .deviceEntropy, .commitment, .dice]
+        let start: [Screen] = [.firstLaunch, .selfTest, .goOffline, .home, .length, .deviceEntropy, .snake, .commitment, .dice]
         for screen in start {
             XCTAssertFalse(screen.isProtected, "\(screen.id) is Public")
         }
         XCTAssertEqual(start.map(\.title), [
-            "First launch", "Self-test", "Go offline", "Home", "How many words?", "Device entropy", "Commitment C", "Dice",
+            "First launch", "Self-test", "Go offline", "Home", "How many words?", "Device entropy", "Snake", "Commitment C", "Dice",
         ])
     }
 

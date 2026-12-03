@@ -14,12 +14,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.keepcrypt.entropy.Capture.KNOWN_MIN
 import com.keepcrypt.entropy.Capture.KNOWN_MIN_RECENTS
 import com.keepcrypt.entropy.Capture.PERMISSION_PROMPT
-import com.keepcrypt.entropy.Capture.PROMPT_DENY
 import com.keepcrypt.entropy.Capture.SETTLE_MS
 import com.keepcrypt.entropy.Capture.display
 import com.keepcrypt.entropy.Capture.finish
@@ -95,10 +95,10 @@ class CaptureTest {
     private val pkg get() = Capture.instrumentation.targetContext.packageName
 
     /** Holds the long call that keeps the self-test's screen up for its captures; released after them. */
-    private val selfTest = CountDownLatch(1)
+    private var selfTest = CountDownLatch(1)
 
     /** Holds the long call that keeps "Working..." up for its captures; released after them. */
-    private val working = CountDownLatch(1)
+    private var working = CountDownLatch(1)
 
     /** The one activity the every-screen pass walks, from First launch to the stop screen. */
     private var walk: MainActivity? = null
@@ -165,7 +165,12 @@ class CaptureTest {
         val model = activity.model
         when (screen) {
             Screen.FirstLaunch -> {}
-            Screen.SelfTest -> onMain { model.work({ selfTest.await(); Reply.Done(Unit) }, busy = Screen.SelfTest) {} }
+            Screen.SelfTest -> {
+                // A walk's own (S2's tests walk twice): one opened by the walk before would pass at once.
+                selfTest = CountDownLatch(1)
+                val held = selfTest
+                onMain { model.work({ held.await(); Reply.Done(Unit) }, busy = Screen.SelfTest) {} }
+            }
             Screen.GoOffline -> {
                 selfTest.countDown()
                 waitUntil("First launch again, after the held call") { onMain { activity.shownScreen } == Screen.FirstLaunch }
@@ -175,7 +180,14 @@ class CaptureTest {
             Screen.Home -> onMain { model.startOffline() }
             Screen.Length -> onMain { model.chooseMode(Mode.Mixed) }
             Screen.DeviceEntropy -> onMain { model.chooseLength(Words.TwentyFour) }
-            Screen.Commitment -> onMain { model.deviceEntropyDone() }
+            Screen.Snake -> {
+                onMain { model.playSnake() }
+                waitUntil("Snake's round over, so its screen stands still") { onMain { model.state.value.snake?.over == true } }
+            }
+            Screen.Commitment -> onMain {
+                model.leaveSnake()
+                model.deviceEntropyDone()
+            }
             Screen.Dice -> onMain { model.commitmentDone() }
             Screen.CheckPrompt -> finishDice(activity, 99)
             Screen.SkipConfirm -> onMain { model.skip() }
@@ -330,7 +342,10 @@ class CaptureTest {
                 model.snapshotDone()
                 model.about()
             }
-            Screen.Working -> onMain { model.work({ working.await(); Reply.Done(Unit) }) {} }
+            Screen.Working -> {
+                val held = working
+                onMain { model.work({ held.await(); Reply.Done(Unit) }) {} }
+            }
             Screen.Stop -> {
                 working.countDown()
                 waitUntil("About again, after the held call") { onMain { activity.shownScreen } == Screen.About }
@@ -467,7 +482,7 @@ class CaptureTest {
         assertFalse("CAMERA is granted before the scan screen", before.granted)
         assertFalse("a permission prompt is up before the scan screen", device.hasObject(PERMISSION_PROMPT))
         onMain { activity.model.scanQr() }
-        val deny = device.wait(Until.findObject(PROMPT_DENY), 10_000)
+        val deny = Capture.promptDeny(device)
             ?: throw AssertionError("no camera prompt (the permission controller's Don't allow) when the scan screen opened")
         pass(
             "the camera prompt showed as the scan screen opened and on no screen before it; CAMERA requested and not " +
@@ -593,16 +608,77 @@ class CaptureTest {
      */
     @Test
     fun everyScreenIsLaidOutOnA412DpPhone() {
-        try {
-            shell("wm size $PHONE_SIZE")
-            shell("wm density $PHONE_DENSITY")
-            probe("the window manager: " + Capture.shellText("wm size").replace('\n', ' ') + "; " + Capture.shellText("wm density").replace('\n', ' '))
+        onDisplay(PHONE_SIZE, PHONE_DENSITY) {
             layoutWalk("412 dp")
             pass("every screen laid out on a 412 dp phone ($PHONE_SIZE at density $PHONE_DENSITY): $LAID_OUT")
+        }
+    }
+
+    /**
+     * S2: the screens people own (tasks/todo.md), each at font scale 1 and 2 (walkedOn). A small phone, 320x569 dp,
+     * the narrowest, in every run; the other six only with -e kc_screens all, since each takes over two minutes and
+     * CI's capture runs walk twice already (local, kc37, 2026-11-29: all seven pass; tasks/todo.md).
+     */
+    @Test
+    fun everyScreenIsLaidOutOnASmallPhone() = walkedOn("small phone", "640x1138", "320", always = true)
+
+    /** Galaxy S25 Ultra: 384x832 dp. */
+    @Test
+    fun everyScreenIsLaidOutOnAnS25Ultra() = walkedOn("S25 Ultra", "1080x2340", "450")
+
+    /** A tall narrow phone, 360x880 dp. */
+    @Test
+    fun everyScreenIsLaidOutOnATallPhone() = walkedOn("tall phone", "1080x2640", "480")
+
+    /** A foldable closed, 344x882 dp. */
+    @Test
+    fun everyScreenIsLaidOutOnAClosedFoldable() = walkedOn("foldable closed", "904x2316", "420")
+
+    /** A foldable open, 690x829 dp. */
+    @Test
+    fun everyScreenIsLaidOutOnAnOpenFoldable() = walkedOn("foldable open", "1812x2176", "420")
+
+    /** A tablet upright, 800x1280 dp. */
+    @Test
+    fun everyScreenIsLaidOutOnATabletUpright() = walkedOn("tablet upright", "1600x2560", "320")
+
+    /** A tablet on its side, 1280x800 dp (from Android 16, a large screen ignores the portrait lock). */
+    @Test
+    fun everyScreenIsLaidOutOnATabletOnItsSide() = walkedOn("tablet on its side", "2560x1600", "320")
+
+    /** block with the window manager set to size px at density, both put back however it ends. */
+    private fun onDisplay(size: String, density: String, block: () -> Unit) {
+        try {
+            shell("wm size $size")
+            shell("wm density $density")
+            probe("the window manager: " + Capture.shellText("wm size").replace('\n', ' ') + "; " + Capture.shellText("wm density").replace('\n', ' '))
+            block()
         } finally {
             shell("wm density reset")
             shell("wm size reset")
         }
+    }
+
+    /** The layout walk (layoutWalk) on a screen of size px at density, at font scale 1 and at 2. */
+    private fun walkedOn(what: String, size: String, density: String, always: Boolean = false) {
+        if (!always && InstrumentationRegistry.getArguments().getString("kc_screens") != "all") {
+            pass("a $what ($size at density $density): not made in this run (it is with -e kc_screens all)")
+            return
+        }
+        onDisplay(size, density) { walkedAtBothScales(what, size, density) }
+    }
+
+    private fun walkedAtBothScales(what: String, size: String, density: String) {
+        val failed = ArrayList<String>()
+        for (scale in listOf(1.0f, FONT_SCALE)) {
+            try {
+                atFontScale(scale, "$what at font scale $scale")
+            } catch (fault: AssertionError) {
+                failed.add(fault.message ?: "font scale $scale")
+            }
+        }
+        assertTrue(failed.joinToString(" || "), failed.isEmpty())
+        pass("every screen laid out on a $what ($size at density $density) at font scale 1.0 and $FONT_SCALE: $LAID_OUT")
     }
 
     /**
@@ -613,14 +689,19 @@ class CaptureTest {
      */
     @Test
     fun everyScreenIsLaidOutAtFontScale2() {
+        atFontScale(FONT_SCALE, "font scale $FONT_SCALE")
+        pass("every screen laid out at font scale $FONT_SCALE at CI's window: $LAID_OUT")
+    }
+
+    /** The layout walk with the system's font scale set, each screen judged once its activity has it; put back after. */
+    private fun atFontScale(scale: Float, what: String) {
         val before = shellText("settings get system font_scale")
         try {
-            shell("settings put system font_scale $FONT_SCALE")
+            shell("settings put system font_scale $scale")
             probe("the font scale: " + shellText("settings get system font_scale") + " (it was $before)")
-            layoutWalk("font scale $FONT_SCALE") { activity, name ->
-                waitUntil("$name at font scale $FONT_SCALE") { onMain { abs(activity.resources.configuration.fontScale - FONT_SCALE) < 0.01f } }
+            layoutWalk(what) { activity, name ->
+                waitUntil("$name at font scale $scale") { onMain { abs(activity.resources.configuration.fontScale - scale) < 0.01f } }
             }
-            pass("every screen laid out at font scale $FONT_SCALE at CI's window: $LAID_OUT")
         } finally {
             shell("settings put system font_scale " + if (before == "null") "1.0" else before)
         }
@@ -633,17 +714,26 @@ class CaptureTest {
      * (forgetTheCameraAnswer).
      */
     private fun layoutWalk(what: String, ready: (MainActivity, String) -> Unit = { _, _ -> }) {
+        // Every screen is judged before the walk fails, so one run names all it finds.
+        val faults = ArrayList<String>()
         try {
             Capture.whileOffline {
                 walkScreens { screen, activity, name ->
                     ready(activity, name)
                     proveDrawn(activity, screen)
-                    assertLaidOut(activity, through(activity, screen), "$name ($what)")
+                    val walked = through(activity, screen)
+                    try {
+                        assertLaidOut(activity, walked, "$name ($what)")
+                    } catch (fault: AssertionError) {
+                        faults.add(fault.message ?: name)
+                        probe("a layout fault: " + fault.message)
+                    }
                 }
             }
         } finally {
             forgetTheCameraAnswer()
         }
+        assertTrue(faults.size.toString() + " screens not laid out: " + faults.joinToString(" || "), faults.isEmpty())
     }
 
     /**
@@ -692,6 +782,12 @@ class CaptureTest {
      * Then the walk's activity finished, and its passphrase and backup zeroed.
      */
     private fun walkScreens(before: (Screen) -> Unit = {}, check: (Screen, MainActivity, String) -> Unit) {
+        // What a walk before this one left (S2's tests walk twice).
+        walk = null
+        passphrase.clear()
+        pages.clear()
+        savedBackup = null
+        working = CountDownLatch(1)
         for (screen in Screen.entries) {
             before(screen)
             if (screen == Screen.ReadbackDone) check(Screen.ReadbackEntry, matchedEntry(), screenId(Screen.ReadbackEntry) + " (matched)")

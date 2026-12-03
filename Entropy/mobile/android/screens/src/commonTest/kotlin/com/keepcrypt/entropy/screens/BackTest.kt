@@ -44,6 +44,7 @@ class BackTest {
         Screen.GoOffline to Screen.FirstLaunch,
         Screen.Home to Screen.GoOffline,
         Screen.Length to Screen.Home,
+        Screen.Snake to Screen.DeviceEntropy,
         Screen.SkipConfirm to Screen.CheckPrompt,
         Screen.CheckQr to Screen.SealCard,
         Screen.Scan to Screen.CheckQr,

@@ -153,6 +153,9 @@ pub const LOAD_SNAPSHOT: u32 = 37;
 /// the backup's seal card; its re-check QR's matrix. Refused: an entry that names no word, a wrong
 /// passphrase, a file that does not read.
 pub const OPEN_BACKUP: u32 = 38;
+/// 32 bytes for drawing the waiting game (game.rs): never a session's, a pool's or a secret's. No
+/// input; offered in every stage, and it changes none. Reply: the 32 bytes.
+pub const GAME_RANDOM: u32 = 39;
 
 /// The one call per boundary (M5-21): `op` with `input` on the phone's slot, `FFI`.
 pub fn dispatch(op: u32, input: &[u8]) -> Zeroizing<Vec<u8>> {
@@ -271,6 +274,7 @@ impl Slot {
                 self.load_snapshot(file, u32::from_be_bytes([a, b, c, d])),
                 registry,
             ),
+            (GAME_RANDOM, []) => reply(self.game_bytes(), |out, bytes| out.put(&bytes[..])),
             (OPEN_BACKUP, input) => {
                 let (entries, file) = backup_entries(input)?;
                 reply(
@@ -877,7 +881,7 @@ mod tests {
         assert_eq!(slot.dispatch(WIPE_ALL, &[])[..], [HALTED, 6]);
     }
 
-    // The op numbers (M5-21), pinned as Kotlin's Native.call will send them: 1-38, each once.
+    // The op numbers (M5-21), pinned as Kotlin's Native.call will send them: 1-39, each once.
     #[test]
     fn the_op_table_is_pinned() {
         let ops = [
@@ -919,8 +923,9 @@ mod tests {
             REVEAL_DEVICE_LEG,
             LOAD_SNAPSHOT,
             OPEN_BACKUP,
+            GAME_RANDOM,
         ];
-        assert_eq!(ops.to_vec(), (1..=38).collect::<Vec<u32>>());
+        assert_eq!(ops.to_vec(), (1..=39).collect::<Vec<u32>>());
     }
 
     // The writer: a text longer than its length byte, or a reply written past its measured size,
