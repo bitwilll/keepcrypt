@@ -323,8 +323,8 @@ jobs:
         run: sh scripts/android-deps-review.sh "$RUNNER_TEMP/deps-mirror"
       # The Gradle distribution from the cache (M5 "Budgets"), keyed on the version and SHA-256
       # pinned in scripts/android-gradle.sh, which checks the zip against that pin on every run, a
-      # restored one included, and removes it before any of it runs when the bytes differ. Only the
-      # zip in the script's default home is cached, never Gradle's user home and its caches.
+      # restored one included, and removes it before any of it runs when the bytes differ. Of
+      # Gradle's user home only the download cache is kept (the next step's); never its other caches.
       - name: Gradle distribution cache key (the pin in scripts/android-gradle.sh)
         run: |
           v=$(sed -n 's/^version=\([0-9][0-9.]*\)$/\1/p' scripts/android-gradle.sh)
@@ -340,6 +340,26 @@ jobs:
         with:
           path: ~/.keepcrypt-gradle/${{ env.KC_GRADLE_ZIP }}
           key: ${{ runner.os }}-${{ runner.arch }}-${{ env.KC_GRADLE_KEY }}
+      # Gradle's download cache (caches/modules-2: the downloaded files and Gradle's index of them),
+      # kept between runs by exact key (no restore-keys) on the pins, the lockfiles, the repositories
+      # (settings.gradle.kts) and the Gradle version (scripts/android-gradle.sh), so a change to any
+      # of them downloads everything again. Why: Maven Central answers 429 to a runner whose address
+      # it is throttling, from the first request and for minutes, and Gradle then reports only that
+      # org.jetbrains.kotlin.android 2.4.20 "was not found" (runs 46267855990, 47152484977 and
+      # 47168844731, attempt 1 of each; a throwaway probe on 20 fresh runners caught 2 whose every
+      # request, curl's included, got 429). With the entry restored the build asks Central for
+      # nothing. What a restored entry still proves on every run: --dependency-verification strict
+      # checks each file it uses against the pinned SHA-256 (a cached jar with one byte added fails
+      # the build, tried locally). Build b keeps its own entry (its key says b), filled by its own
+      # downloads, so the two builds still share nothing. Gradle's lock files are left out.
+      - name: Gradle's download cache (build a's, keyed on the pins, the lockfiles and the Gradle version)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.keepcrypt-gradle/user-home/caches/modules-2/
+            !~/.keepcrypt-gradle/user-home/caches/modules-2/*.lock
+            !~/.keepcrypt-gradle/user-home/caches/modules-2/gc.properties
+          key: ${{ runner.os }}-${{ runner.arch }}-android-gradle-downloads-a-${{ hashFiles('Entropy/mobile/android/**/verification-metadata.xml', 'Entropy/mobile/android/**/*.lockfile', 'Entropy/mobile/android/settings.gradle.kts', 'Entropy/scripts/android-gradle.sh') }}
       - name: Gradle (scripts/android-gradle.sh --version)
         run: sh scripts/android-gradle.sh --dependency-verification strict --version
       # The Rust libraries (M5 groups 4 and 13; lead decision M5-9): the pinned toolchain of
@@ -794,6 +814,16 @@ jobs:
         with:
           path: ~/.keepcrypt-gradle/${{ env.KC_GRADLE_ZIP }}
           key: ${{ runner.os }}-${{ runner.arch }}-${{ env.KC_GRADLE_KEY }}
+      # Gradle's download cache, as the build job's but build b's own entry (the key says b): what
+      # this job downloaded the last time the pins were the same, never build a's downloads.
+      - name: Gradle's download cache (build b's, keyed on the pins, the lockfiles and the Gradle version)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.keepcrypt-gradle/user-home/caches/modules-2/
+            !~/.keepcrypt-gradle/user-home/caches/modules-2/*.lock
+            !~/.keepcrypt-gradle/user-home/caches/modules-2/gc.properties
+          key: ${{ runner.os }}-${{ runner.arch }}-android-gradle-downloads-b-${{ hashFiles('other/tree/Entropy/mobile/android/**/verification-metadata.xml', 'other/tree/Entropy/mobile/android/**/*.lockfile', 'other/tree/Entropy/mobile/android/settings.gradle.kts', 'other/tree/Entropy/scripts/android-gradle.sh') }}
       - name: Install the pinned toolchain (rust-toolchain.toml)
         run: |
           rustup toolchain install

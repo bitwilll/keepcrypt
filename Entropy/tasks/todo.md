@@ -21098,6 +21098,25 @@ halves: the work that makes a release auditable and reproducible (Stages A-H, ou
   review fetched 499, 227 and 52 files (778, Google's Maven alone, as the local mirror B) and printed "924
   artifacts: 359 Google's Maven (SHA-256 matched), 551 Maven Central (SHA-1 and PGP matched; 18 by a key since
   expired), 14 accepted by name ..., 0 failed". M7-18's pager failure did not recur in this run; it stays open.
+- M7-20 (2026-12-04, CI upkeep after M9): the Android build's first Gradle step failed 3 times in a week with
+  "Plugin [id: 'org.jetbrains.kotlin.android', version: '2.4.20', apply: false] was not found" (attempt 1 of runs
+  46267855990 and 47168844731, build b; of 47152484977, the build job), green on rerun. Gradle's log names no HTTP
+  status, --stacktrace included (the UnknownPluginException drops the cause). Cause, caught by a throwaway probe on
+  branch probe-gradle-plugin-resolution (never merged, deleted after): 25 runners each resolved the plugins from an
+  empty Gradle user home with --stacktrace --info and fetched the plugin's marker POM with curl first. 23 runners: 200
+  in about 50 ms, Gradle green every time (76 tries, runs 47271718355 and 47272699347); 2 runners (run 47272699347, probes 16 and 20): curl "429"
+  on both tries 22 s apart, Gradle failed both with the same message. So Maven Central throttles some runners'
+  addresses from their first request, for minutes (as the review's 429s in run 46067531702, M7-17), and a retry
+  inside the run does not help. Fix: entropy-android.yml keeps Gradle's download cache (user home caches/modules-2,
+  lock files left out) with actions/cache by exact key on verification-metadata.xml, the lockfiles,
+  settings.gradle.kts and scripts/android-gradle.sh (the Gradle version), so a run with the entry restored asks
+  Central for nothing. Build a and build b each keep their own entry (a- and b- in the key), each filled by its own
+  downloads, so the two builds still share no input. Still proven on every run: --dependency-verification strict
+  checks every cached file against its pin. Local proof: a copy of this Mac's modules-2 alone, offline, resolves
+  the plugins (BUILD SUCCESSFUL); one byte appended to the cached kotlin-gradle-plugin-2.4.20-gradle96.jar fails it
+  ("Dependency verification failed for configuration 'classpath' ... kotlin-gradle-plugin-2.4.20-gradle96.jar").
+  The cost: two entries of a few hundred MB in a cache already at its 10 GB (LRU) limit. A changed pin still
+  downloads everything and can still meet a throttled runner. CI proof: on the PR (below the PR's own runs).
 - M7-6 (2026-11-22): the arm64 leg runs on every run of the image workflow, with GitHub's six-hour job limit as its
   timeout, until its first runs measure it; if emulation takes most of that, it moves to the weekly schedule, tags and
   dispatches, with the owner's word.
