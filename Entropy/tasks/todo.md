@@ -21116,7 +21116,13 @@ halves: the work that makes a release auditable and reproducible (Stages A-H, ou
   the plugins (BUILD SUCCESSFUL); one byte appended to the cached kotlin-gradle-plugin-2.4.20-gradle96.jar fails it
   ("Dependency verification failed for configuration 'classpath' ... kotlin-gradle-plugin-2.4.20-gradle96.jar").
   The cost: two entries of a few hundred MB in a cache already at its 10 GB (LRU) limit. A changed pin still
-  downloads everything and can still meet a throttled runner. CI proof: on the PR (below the PR's own runs).
+  downloads everything and can still meet a throttled runner. Gates: workflow gate clean (7 workflows), banned-api
+  selftest 2013 passed, canaries all 102 checks. CI (Android run 47274569733 at 2b17adaa, PR bitwilll/keepcrypt#18):
+  attempt 1 "Cache not found" for both keys, the build, build b and a = b green, both entries saved (a 302 MB, b
+  301 MB); API 36 capture failed ControlTest's recents thumbnail ("the recents view did not open", no Gradle step
+  involved). Attempt 2, whole: "Cache hit for" android-gradle-downloads-a-cc5ba0e4... and -b-cc5ba0e4..., every job
+  green (13 of 13), a = b. Not shown by a network log: that a restored run makes no request to Central (Gradle's
+  default log prints no downloads); a local copy of modules-2 alone resolved the plugins with --offline.
 - M7-6 (2026-11-22): the arm64 leg runs on every run of the image workflow, with GitHub's six-hour job limit as its
   timeout, until its first runs measure it; if emulation takes most of that, it moves to the weekly schedule, tags and
   dispatches, with the owner's word.
