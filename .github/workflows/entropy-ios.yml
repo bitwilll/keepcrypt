@@ -410,6 +410,8 @@ jobs:
     # macos-26's journeys-2 at 35 (M7-19, M5-30's rule): green in 1619 s, 1669 s and 1632 s at a9066203, 57ac7385
     # and 6995f477, so 1669 s x 1.25 is 2087 s, 35 minutes; run 46088135693 at dc47c5bb cancelled it at 29 with
     # MatchFoundJourneyUITests passed in 887 s and WordsUITests 160 s in, each look at the screen taking 1 to 2 s.
+    # macos-15's journeys-1 at 35 (the owner's word, 2026-12-05): the press fix (a4a0674a) took CannotCheckJourneyUITests
+    # from 700-814 s to 871 and 1090 s; run 47168844690 cancelled it at 31 with both tests passed.
     timeout-minutes: ${{ matrix.timeout }}
     strategy:
       fail-fast: false
@@ -463,7 +465,7 @@ jobs:
             device: iPhone 16
             group: journeys-1
             classes: CannotCheckJourneyUITests ScanUITests
-            timeout: 31
+            timeout: 35
           - os: macos-15
             xcode: '16.4'
             ios: '18.6'
