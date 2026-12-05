@@ -270,3 +270,15 @@ scripts that read the changed one (grep for its name and its markers) and run th
   answered SERVFAIL.
 - **Root cause:** one system's word about ownership was taken for the state of another, and no lookup was made.
 - **Rule:** before saying an address will work, look it up.
+
+## 2026-12-05: a merge watch merged PR #19 before its iPhone run finished
+
+- **Mistake:** my background watch merged PR bitwilll/keepcrypt#19 while its iPhone run was still in progress (it
+  passed later). Two days before, the same watch tried to merge PR #17 early and GitHub refused it.
+- **Root cause:** the watch's "all done" test was `! echo "$runs" | grep -qv "completed success"` in a shell with
+  `pipefail` on. `grep -q` exits at its first match and closes the pipe, `echo` then fails, and pipefail turns the
+  pipeline's status into that failure, so the negation read "nothing left" while runs were still going. The iPhone
+  result is not a required check, so GitHub did not stop the merge.
+- **Rule:** a watch decides by counting, never by an early-exit `grep -q` in a pipeline: the number of runs at the
+  head (`grep -c .`) equals the number that are `completed success`, and that number is the expected count of
+  workflows. The merge waits for every workflow the PR triggers, required or not.

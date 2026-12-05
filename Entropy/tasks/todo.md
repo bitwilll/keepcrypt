@@ -21734,6 +21734,18 @@ Gradle plugin 2.4.20 from Maven in its first step, and the plugin was there when
 Open: nocash.org's DNS zone (the owner enables Vercel DNS), an offline registry key, Tetris and "Verify another device's
 ceremony" (not started), a real Galaxy S25 Ultra run.
 
+### Merged 2026-12-05: PRs #18 and #19
+- PR bitwilll/keepcrypt#18 (Gradle's download cache, above) merged as c36ef504; main's runs at it all green.
+- PR bitwilll/keepcrypt#19 (the owner: "raise it to 35"): macos-15's journeys-1 timeout 31 to 35 minutes, merged as
+  ca69d9b2. My error: my merge watch merged it while its iPhone run (47560673898) was still running; that run
+  then passed, every job green. The iPhone result is not a required check, so GitHub allowed it (lessons.md).
+- Main at ca69d9b2: Entropy CI and registry green; iPhone 47566262085 red on journeys-6 (macos-26) alone, in
+  DynamicTypeUITests on the narrow iPhone: "Failed to launch ... via Xcode: Timed out while launching application
+  via Xcode" at 64 s, before the app ran a line. M7-12 and M7-13's measures held: the leg's simulator was shut
+  down (only KC narrow booted), the narrow warm-up launched the app (running after 24 s), memory 43% free. The
+  job had passed in the 20 completed runs before it; #19 changed no app file. Recorded as a runner launch
+  timeout and the failed job rerun once: it passed (attempt 2, iphone result green).
+
 ## M5b (part): Snake on both phones, and more Android screens
 
 The owner (2026-11-29): the apps lack Snake (Q61's M5b, never started, and left out of my list of what remained), the gyro
